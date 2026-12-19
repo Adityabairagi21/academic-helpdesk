@@ -4,7 +4,6 @@ from django.contrib import messages
 from django.contrib.auth import logout, update_session_auth_hash
 from django.contrib.auth.views import PasswordResetConfirmView
 from django.core.exceptions import ValidationError
-from django.core.paginator import Paginator
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse, reverse_lazy
@@ -17,6 +16,7 @@ from apps.audit.models import AuditLog
 from apps.audit.selectors import list_audit_logs
 from apps.core.exceptions import ConflictError, ThrottledError
 from apps.core.pages import PAGE_SIZE, filter_query
+from apps.core.paging import Paginator
 from apps.core.permissions import role_required
 
 from . import forms, selectors, services

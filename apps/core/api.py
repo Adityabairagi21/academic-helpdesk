@@ -1,11 +1,12 @@
 from collections.abc import Mapping
 
 from django.core.exceptions import PermissionDenied
-from django.core.paginator import Paginator
 from django.http import Http404
 from rest_framework import exceptions, status
 from rest_framework.response import Response
 from rest_framework.views import exception_handler as drf_handler
+
+from apps.core.paging import Paginator
 
 from .exceptions import ConflictError, ThrottledError
 from .logging import request_id_var

@@ -70,7 +70,12 @@ class Command(BaseCommand):
         User.objects.filter(role="admin").update(password=self.password)
         self.save(
             User,
-            [self.user(f"staff{n}@example.test", f"Staff {n}", "staff") for n in range(STAFF)],
+            [
+                self.user(
+                    f"staff{n}@example.test", f"Staff {n}", "staff", registration_status="approved"
+                )
+                for n in range(STAFF)
+            ],
         )
         staff = list(User.objects.filter(role="staff").order_by("pk"))
         self.save(

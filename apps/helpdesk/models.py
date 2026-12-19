@@ -79,6 +79,7 @@ class HelpdeskQuery(models.Model):
             ),
             models.Index(fields=["status", "created_at"], name="query_status_idx"),
             models.Index(fields=["category", "created_at"], name="query_category_idx"),
+            models.Index(fields=["created_at"], name="query_created_idx"),
         ]
 
     def __str__(self):
