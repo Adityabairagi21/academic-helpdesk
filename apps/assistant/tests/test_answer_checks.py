@@ -5,6 +5,7 @@ import json
 import httpx
 import pytest
 
+from apps.ai.services import warm_up_model
 from services.answering.language import is_romanised_hindi
 from services.answering.personal import asks_for_personal_record
 from services.answering.prompts import Answer, Passage, Rewrite, answer_messages
@@ -275,3 +276,13 @@ def test_slow_server_is_asked_only_once():
     with pytest.raises(LLMUnavailable):
         ask(client(handler))
     assert len(calls) == 1
+
+
+@pytest.mark.django_db
+def test_a_worker_starts_even_when_the_model_server_is_down(monkeypatch):
+    def down(request):
+        raise httpx.ConnectError("down")
+
+    monkeypatch.setattr("services.llm.client.time.sleep", lambda seconds: None)
+    monkeypatch.setattr("apps.ai.services.client", lambda: client(down))
+    warm_up_model()

@@ -20,6 +20,7 @@ x-app: &app
     MYSQL_HOST: mysql
     REDIS_URL: redis://redis:6379
     MEDIA_ROOT: /data/media
+    STATIC_ROOT: /data/static
     EMAIL_HOST: ${EMAIL_HOST:?set in .env.prod}
     EMAIL_PORT: ${EMAIL_PORT:-587}
     EMAIL_HOST_USER: ${EMAIL_HOST_USER:?set in .env.prod}
@@ -168,7 +169,7 @@ services:
     command: sh -c "python manage.py collectstatic --noinput && exec gunicorn config.wsgi:application --bind 0.0.0.0:8000 --workers ${WEB_WORKERS:-4} --threads 4 --max-requests 2000 --max-requests-jitter 200"
     volumes:
       - media:/data/media
-      - static:/app/staticfiles
+      - static:/data/static
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen(u.Request('http://localhost:8000/health/ready', headers={'Host': '${DJANGO_ALLOWED_HOSTS}'.split(',')[0]}), timeout=4)"]
       interval: 10s

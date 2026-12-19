@@ -3,6 +3,7 @@ import time
 from functools import lru_cache
 
 from django.conf import settings
+from pydantic import BaseModel
 
 from services.llm.client import LLMError, OllamaClient
 
@@ -21,6 +22,28 @@ def configuration(purpose):
         purpose__in=[purpose, "default"], is_active=True
     ).order_by("-id")
     return next((c for c in found if c.purpose == purpose), None) or found[0]
+
+
+class Ready(BaseModel):
+    ready: bool
+
+
+def warm_up_model():
+    """Get one answer. Loading the model and its first answer can take over a minute."""
+    config = configuration("answer")
+    # As long as a real question with its passages: the GPU prepares long prompts separately.
+    text = "The office is open. " * 200 + 'Reply with JSON only, like {"ready": true}.'
+    try:
+        client().generate(
+            [{"role": "user", "content": text}],
+            Ready,
+            model=config.model_name,
+            temperature=0,
+            context_tokens=config.context_tokens,
+            timeout=240,
+        )
+    except LLMError as exc:
+        logger.warning("The language model is not ready: %s", exc)
 
 
 def generate(purpose, messages, schema, related):

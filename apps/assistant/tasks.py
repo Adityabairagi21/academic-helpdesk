@@ -6,6 +6,7 @@ from celery.signals import worker_ready
 from django.conf import settings
 from django.utils import timezone
 
+from apps.ai.services import warm_up_model
 from apps.knowledge import index
 
 from . import answering, retrieval
@@ -32,6 +33,7 @@ def warm_up():
     """Load the models before the first student has to wait for them."""
     index.embedder().embed(["ready"])
     retrieval.reranker().score("ready", ["ready"])
+    warm_up_model()
 
 
 @worker_ready.connect

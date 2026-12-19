@@ -26,7 +26,7 @@ These are starting points, not measured limits. `docs/07` section 7.2 explains w
    `dc exec ollama ollama pull qwen3:4b-instruct-2507-q4_K_M`
 7. Start everything: `dc --profile gpu up -d --wait` (leave out `--profile gpu` if Ollama runs elsewhere).
 8. Make the first Admin: `dc exec web python manage.py createsuperuser`
-9. Sign in and open Manage, System status. Every part must say Working.
+9. Wait about two minutes while the `chat` worker loads the models. Sign in and open Manage, System status. Every part must say Working.
 10. Open ports 80 and 443 only. MySQL, Redis, Chroma and Ollama publish no port, and must stay that way: they have no sign-in of their own.
 
 Renew the certificate by replacing the two files, then run `dc exec nginx nginx -s reload`.

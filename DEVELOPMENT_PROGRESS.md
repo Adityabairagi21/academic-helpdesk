@@ -1,6 +1,6 @@
 # Development progress
 
-**Current state:** Phases 0 to 8 complete locally (2026-12-19). The CI workflow is written but has never run, because there is no remote repository.
+**Current state:** All ten phases are built and checked on one laptop (2026-12-19). Not yet installed on a real server; see "Before launch". The CI workflow is written but has never run, because there is no remote repository.
 
 | Area | Status |
 |---|---|
@@ -14,8 +14,8 @@
 | Phase 6 Assistant | Complete locally, one quality target missed (see below) |
 | Phase 7 AI help for staff | Complete locally |
 | Phase 8 Reports | Complete locally |
-| Phase 9 Hardening | In progress |
-| Phase 10 Release | In progress |
+| Phase 9 Hardening | Complete locally, open security points listed |
+| Phase 10 Release | Rehearsed locally, not deployed |
 
 ## Run it
 
@@ -195,4 +195,39 @@ Built: reports on queries, documents and the assistant with Excel and CSV downlo
 - 516 tests pass on MySQL 8.4; lint and migration check clean. This covers Phases 0 to 8.
 - Pages checked for each role at 360, 992 and 1440 px: no overflow, no console errors.
 
-**Next step:** finish Phases 9 and 10.
+## Phase 9 results
+
+Measured with 20,000 students, 100,000 queries and 100,000 chats (`seed_load`, only in a `test_` database), on the development laptop.
+
+- 200 people using the portal at once for about a minute: 62 requests a second, 95% of requests to each ordinary page under 0.1 s. This did not include questions to the assistant, which are answered one at a time for each `chat` worker.
+- When all 200 signed in within 5 seconds, sign-in took up to 6 s.
+- The Admin query list took 2.4 s and now takes 0.12 s. A report over a full year takes about 1 s.
+- Accessibility: the axe WCAG 2.2 AA rules find nothing on 30 page and role combinations at 360 and 1440 px. Grey text had too little contrast and was darkened. Automatic rules find only part of the problems; nobody has tested with a screen reader.
+- `pip-audit` finds nothing in the portal's packages.
+
+**Open security points**
+
+- `orjson` 3.13.0, used by the Chroma client in the AI workers, has four published weaknesses and no fixed version yet. Here it only handles our own vectors and Chroma's replies. Check for a new version before launch. `pip-audit` could not check the CPU build of `torch`.
+- No outside security test has been done.
+- Uploaded files are not scanned for viruses (gap G9).
+
+## Phase 10 results
+
+Built: `compose.prod.yaml`, HTTPS, a database account that cannot change history, backup and restore scripts, `docs/08-operations.md`, `docs/09-user-guide.md` and `README.md`.
+
+- 519 tests pass on MySQL 8.4; lint and migration check clean.
+- Rehearsed on the laptop: an empty production install over HTTPS with a self-signed certificate, Admin sign-in, document upload, a student's question and query.
+- MySQL refused all four attempts by the portal's account to change or delete history.
+- A backup was restored into a second empty install in 27 seconds. The query, chats and file were there, and the assistant answered after `rebuild_index`. Restoring onto a database with data was refused.
+
+**Fixed during the rehearsal:** the production web container could not write its static files and did not start; the first answer after a start took 81 s and now takes 7 s, because the `chat` worker prepares the model first (about 80 s).
+
+## Before launch
+
+| Needed | From |
+|---|---|
+| At least 30 real documents, then a new evaluation judged by a person | College |
+| A server with an NVIDIA GPU, a domain name and a TLS certificate | College |
+| An SMTP account. Sending real email has never been tested | College |
+| A decision on how long to keep student data and backups | College |
+| A second look at the open security points in Phase 9 | Developer |
