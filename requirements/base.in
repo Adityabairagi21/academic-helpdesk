@@ -1,0 +1,10 @@
+Django>=5.2.20,<5.3
+djangorestframework
+mysqlclient
+redis
+django-redis
+celery
+gunicorn
+argon2-cffi
+django-csp
+python-json-logger

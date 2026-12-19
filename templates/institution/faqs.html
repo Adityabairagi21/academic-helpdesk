@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}FAQs{% endblock %}
+{% block content %}
+<div class="medium">
+  <h1>Frequently asked questions</h1>
+  <form method="get" class="panel">
+    <div class="filters">
+      <div class="field"><label class="form-label" for="search">Search</label><input class="form-control" id="search" name="search" maxlength="100" value="{{ search }}"></div>
+      <div class="field"><label class="form-label" for="category">Category</label><select class="form-select" id="category" name="category"><option value="">All categories</option>{% for category in categories %}<option value="{{ category.pk|stringformat:'d' }}"{% if category.pk == chosen %} selected{% endif %}>{{ category.name }}</option>{% endfor %}</select></div>
+    </div>
+    <button class="btn btn-primary">Search</button>
+    {% if filtered %}<a class="btn btn-link" href="{% url 'faq-page' %}">Clear</a>{% endif %}
+  </form>
+  {% for faq in page %}
+  <details class="faq"><summary>{{ faq.question }}</summary><div>{{ faq.answer|linebreaks }}<p class="text-secondary mb-0">{{ faq.category.name }}</p></div></details>
+  {% empty %}<p class="empty">{% if filtered %}No FAQs match your search.{% else %}No FAQs have been published yet.{% endif %}</p>{% endfor %}
+  {% include "includes/pager.html" %}
+</div>
+{% endblock %}

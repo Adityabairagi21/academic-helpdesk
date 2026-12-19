@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}Audit log{% endblock %}
+{% block content %}
+<h1>Audit log</h1>
+<form method="get" class="panel">
+  <div class="filters">
+    <div class="field"><label class="form-label" for="search">Person's email or request ID</label><input class="form-control" id="search" name="search" maxlength="100" value="{{ search }}"></div>
+    <div class="field"><label class="form-label" for="action">Action</label><select class="form-select" id="action" name="action"><option value="">Any action</option>{% for name in actions %}<option{% if name == action %} selected{% endif %}>{{ name }}</option>{% endfor %}</select></div>
+  </div>
+  <button class="btn btn-primary">Apply filters</button>
+  {% if filtered %}<a class="btn btn-link" href="{% url 'audit-log' %}">Clear</a>{% endif %}
+</form>
+{% if page.object_list %}
+<table class="table stack-table">
+  <thead><tr><th scope="col">Time</th><th scope="col">Done by</th><th scope="col">Action</th><th scope="col">Record</th><th scope="col">Changes</th></tr></thead>
+  <tbody>{% for log in page %}<tr>
+    <td data-label="Time">{{ log.created_at|date:"j M Y, H:i:s" }}</td>
+    <td data-label="Done by">{{ log.actor_label }}</td>
+    <td data-label="Action">{{ log.action }}</td>
+    <td data-label="Record">{{ log.object_type }} {{ log.object_id|stringformat:"d" }}</td>
+    <td data-label="Changes"><span>{% for name, value in log.changes.items %}<span class="change">{{ name }}: {% if value.1 is not None and value.0 is not None and name != 'reason' and name != 'rows' %}{{ value.0 }} to {{ value.1 }}{% else %}{{ value }}{% endif %}</span>{% empty %}None{% endfor %}</span></td>
+  </tr>{% endfor %}</tbody>
+</table>
+{% include "includes/pager.html" %}
+{% else %}<p class="empty">No audit records match.</p>{% endif %}
+{% endblock %}

@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}{{ heading }}{% endblock %}
+{% block content %}
+<div class="medium">
+  <p><a href="{{ back_url }}">{{ back_label }}</a></p>
+  <h1>{{ heading }}</h1>
+  {% if record and not record.is_active %}<p><span class="status">Deactivated</span></p>{% endif %}
+  {% include "includes/form_errors.html" %}
+  <form method="post" novalidate>{% csrf_token %}
+    {% for field in form %}{% include "includes/field.html" %}{% endfor %}
+    <button class="btn btn-primary">{{ submit_label }}</button>
+  </form>
+  {% if toggle_url %}
+  <form method="post" action="{{ toggle_url }}" class="mt-4">{% csrf_token %}
+    {% if record.is_active %}<input type="hidden" name="active" value="no"><button class="btn btn-outline-danger">Deactivate</button>
+    {% else %}<input type="hidden" name="active" value="yes"><button class="btn btn-outline-secondary">Activate</button>{% endif %}
+  </form>
+  {% endif %}
+</div>
+{% endblock %}

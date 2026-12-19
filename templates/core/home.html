@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="intro">
+  {% if user.is_authenticated %}
+    <h1>Welcome, {{ user.full_name }}</h1>
+    {% if user.role == 'admin' %}
+      <p class="lead">Assign waiting queries and review new registrations.</p>
+      <div class="actions"><a class="btn btn-primary" href="{% url 'queries' %}?status=pending&amp;ordering=oldest">Queries waiting for assignment</a> <a class="btn btn-outline-secondary" href="{% url 'students' %}?status=pending&amp;ordering=oldest">Pending registrations</a></div>
+    {% elif user.role == 'staff' %}
+      <p class="lead">See the queries assigned to you and reply to students.</p>
+      <a class="btn btn-primary" href="{% url 'queries' %}?status=open&amp;ordering=oldest">Open queries</a>
+    {% else %}
+      <p class="lead">Send a query, or follow the ones you have already sent.</p>
+      <div class="actions"><a class="btn btn-primary" href="{% url 'query-new' %}">New query</a> <a class="btn btn-outline-secondary" href="{% url 'queries' %}">My queries</a></div>
+    {% endif %}
+  {% else %}
+    <h1>Help with academic and campus queries</h1>
+    <p class="lead">Students can raise a query, follow its progress and read replies from the department in one place.</p>
+    <div class="actions"><a class="btn btn-primary" href="{% url 'login' %}">Sign in</a> <a class="btn btn-outline-secondary" href="{% url 'register' %}">Register as a student</a></div>
+  {% endif %}
+</section>
+{% endblock %}

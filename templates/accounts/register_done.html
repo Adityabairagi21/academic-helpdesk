@@ -1,0 +1,8 @@
+{% extends "base.html" %}
+{% block title %}Check your email{% endblock %}
+{% block content %}
+<div class="narrow">
+<h1>Check your email</h1>
+<p>We sent you a link to verify your email address. After that, an administrator reviews your registration and you receive the decision by email.</p><p>No email after a few minutes? <a href="{% url 'verify-request' %}">Get a new link</a></p>
+</div>
+{% endblock %}

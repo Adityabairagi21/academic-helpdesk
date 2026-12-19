@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}New query{% endblock %}
+{% block content %}
+<div class="medium"><h1>New query</h1>
+<p class="text-secondary">Check the <a href="{% url 'faq-page' %}">FAQs</a> first. Your question may already be answered there.</p>
+{% include "includes/form_errors.html" %}
+<form method="post" enctype="multipart/form-data" novalidate>{% csrf_token %}{{ form.client_token }}
+{% include "includes/visible_fields.html" %}
+<button class="btn btn-primary">Send query</button></form></div>
+{% endblock %}

@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}My profile{% endblock %}
+{% block content %}
+<div class="medium">
+  <h1>My profile</h1>
+  <dl class="details">
+    <div><dt>Name</dt><dd>{{ user.full_name }}</dd></div>
+    <div><dt>Email</dt><dd>{{ user.email }}</dd></div>
+    {% if details %}
+    <div><dt>Roll number</dt><dd>{{ details.roll_number }}</dd></div>
+    <div><dt>Department</dt><dd>{{ details.department }}</dd></div>
+    <div><dt>Course</dt><dd>{{ details.course }}, {{ details.branch }}</dd></div>
+    <div><dt>Year and section</dt><dd>Year {{ details.year }}, section {{ details.section }}</dd></div>
+    {% else %}{% if staff %}<div><dt>Department</dt><dd>{{ staff.department }}</dd></div><div><dt>Employee code</dt><dd>{{ staff.employee_code }}</dd></div><div><dt>Designation</dt><dd>{{ staff.designation }}</dd></div>{% endif %}<div><dt>Role</dt><dd>{{ user.get_role_display }}</dd></div>{% endif %}
+  </dl>
+  {% if form %}
+  <form method="post" class="narrow ms-0" novalidate>{% csrf_token %}{% for field in form %}{% include "includes/field.html" %}{% endfor %}
+  <button class="btn btn-primary">Save mobile number</button></form>
+  <p class="text-secondary mt-3">To correct any other detail, contact an administrator.</p>
+  {% endif %}
+  <a href="{% url 'password-change' %}">Change password</a>
+</div>
+{% endblock %}

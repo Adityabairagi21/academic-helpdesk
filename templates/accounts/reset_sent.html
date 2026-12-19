@@ -1,0 +1,7 @@
+{% extends "base.html" %}
+{% block title %}Check your email{% endblock %}
+{% block content %}
+<div class="narrow"><h1>Check your email</h1>
+<p>If an approved account uses that address, a reset link is on its way. It expires in one hour.</p>
+<p>Nothing after a few minutes? Check your spam folder, then <a href="{% url 'password-reset' %}">try again</a>.</p></div>
+{% endblock %}

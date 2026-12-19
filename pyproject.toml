@@ -1,0 +1,16 @@
+[tool.pytest.ini_options]
+testpaths = ["apps"]
+# --ds beats the DJANGO_SETTINGS_MODULE variable that the containers set.
+addopts = "-q --strict-markers --ds=config.settings.test"
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+extend-exclude = [".venv", "static/vendor"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "S", "DJ"]
+
+[tool.ruff.lint.per-file-ignores]
+"**/tests/*" = ["S101", "S105", "S106"]
+"config/settings/test.py" = ["S105"]

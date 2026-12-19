@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}Sign in - Academic Helpdesk{% endblock %}
+{% block content %}
+<div class="narrow">
+  <h1>Sign in</h1>
+  {% include "includes/form_errors.html" %}
+  <form method="post" novalidate>{% csrf_token %}
+    <input type="hidden" name="next" value="{{ next }}">
+    {% for field in form %}{% include "includes/field.html" %}{% endfor %}
+    <button class="btn btn-primary w-100">Sign in</button>
+  </form>
+  <p class="mt-3"><a href="{% url 'password-reset' %}">Forgot your password?</a></p>
+  <p>New student? <a href="{% url 'register' %}">Register</a></p>
+</div>
+{% endblock %}

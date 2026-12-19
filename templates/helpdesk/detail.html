@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% block title %}{{ query.query_number }}{% endblock %}
+{% block content %}
+<p><a href="{% url 'queries' %}">{% if user.role == 'student' %}My queries{% else %}Queries{% endif %}</a></p>
+<h1 class="wrap">{{ query.subject }}</h1>
+<p>{{ query.query_number }} <span class="status status-{{ query.status }}">{{ query.get_status_display }}</span></p>
+{% if failed_form %}{% include "includes/form_errors.html" with form=failed_form %}{% endif %}
+<div class="query-layout">
+<div class="query-main">
+  {% if user.role == 'student' and query.status == 'awaiting_student' %}<div class="alert alert-warning">Staff need more information from you. Reply below to continue.</div>{% endif %}
+  {% if user.role == 'student' and query.status == 'resolved' %}<div class="alert alert-success">Staff have marked this query as resolved. Confirm it if you are satisfied, or reopen it.</div>{% endif %}
+  <article class="message"><header><strong>{{ query.student.full_name }}</strong> <time datetime="{{ query.created_at|date:'c' }}">{{ query.created_at|date:"j M Y, g:i a" }}</time></header>
+  {{ query.description|linebreaks }}{% include "helpdesk/files.html" with files=first_files %}</article>
+  {% for message in thread %}
+  <article class="message{% if message.sender_role == 'staff' %} from-staff{% endif %}"><header><strong>{{ message.sender.full_name }}</strong>{% if message.sender_role == 'staff' %}, staff{% endif %} <time datetime="{{ message.created_at|date:'c' }}">{{ message.created_at|date:"j M Y, g:i a" }}</time>{% if message.kind != 'reply' %}<span class="kind">{{ message.get_kind_display }}</span>{% endif %}</header>
+  {{ message.body|linebreaks }}{% include "helpdesk/files.html" with files=message.attachments.all %}</article>
+  {% endfor %}
+  {% if composer %}
+  <form method="post" action="{% url 'query-action' query.pk 'reply' %}" enctype="multipart/form-data" class="panel" novalidate>{% csrf_token %}<input type="hidden" name="lock_version" value="{{ query.lock_version|stringformat:'d' }}">
+    {% include "includes/visible_fields.html" with form=composer %}
+    <div class="actions">
+      {% if 'reply' in allowed %}<button class="btn btn-primary">Send message</button>{% endif %}
+      {% if 'request-information' in allowed %}<button class="btn btn-outline-secondary" formaction="{% url 'query-action' query.pk 'request-information' %}">Ask for information</button>{% endif %}
+      {% if 'resolve' in allowed %}<button class="btn btn-outline-secondary" formaction="{% url 'query-action' query.pk 'resolve' %}">Send and resolve</button>{% endif %}
+    </div>
+  </form>
+  {% endif %}
+  {% if user.role == 'student' and forms.close %}
+  <form method="post" action="{% url 'query-action' query.pk 'close' %}" class="mb-3">{% csrf_token %}<input type="hidden" name="lock_version" value="{{ query.lock_version|stringformat:'d' }}"><button class="btn btn-primary">Confirm it is resolved</button></form>
+  {% endif %}
+  {% include "helpdesk/action_form.html" with form=forms.reopen action='reopen' title='Reopen this query' button='Reopen query' %}
+  {% if reopen_until %}<p class="text-secondary">You can reopen this query until {{ reopen_until|date:"j M Y" }}.</p>{% endif %}
+  {% if feedback %}<p><strong>{% if user.role == 'student' %}Your rating{% else %}Student's rating{% endif %}:</strong> {{ feedback.rating }} out of 5{% if feedback.comment %}. {{ feedback.comment }}{% endif %}</p>{% endif %}
+  {% if feedback %}{% include "helpdesk/action_form.html" with form=forms.feedback action='feedback' title='Change your rating' button='Save rating' %}
+  {% else %}{% include "helpdesk/action_form.html" with form=forms.feedback action='feedback' title='Rate how this was handled' button='Save rating' %}{% endif %}
+</div>
+<aside class="query-side" aria-label="Query details">
+  {% if user.role == 'staff' and 'start' in allowed %}<form method="post" action="{% url 'query-action' query.pk 'start' %}" class="mb-3">{% csrf_token %}<input type="hidden" name="lock_version" value="{{ query.lock_version|stringformat:'d' }}"><button class="btn btn-primary w-100">{% if query.status == 'assigned' %}Start work{% else %}Resume work{% endif %}</button></form>{% endif %}
+  {% include "helpdesk/action_form.html" with form=forms.assign action='assign' title='Assign to a staff member' button='Assign' %}
+  {% include "helpdesk/action_form.html" with form=forms.forward action='forward' title='Forward to a department' button='Forward' %}
+  {% include "helpdesk/action_form.html" with form=forms.classify action='classify' title='Category and priority' button='Save' %}
+  {% if user.role == 'admin' %}{% include "helpdesk/action_form.html" with form=forms.close action='close' title='Close without an answer' button='Close query' style='btn-outline-danger' %}{% endif %}
+  <dl class="facts">
+    <dt>Department</dt><dd>{{ query.department|default_if_none:"Not decided" }}</dd>
+    <dt>Category</dt><dd>{{ query.category|default_if_none:"Not sure" }}</dd>
+    <dt>Handled by</dt><dd>{{ query.assigned_staff.user.full_name|default:"Not assigned yet" }}</dd>
+    {% if user.role != 'student' %}
+    <dt>Priority</dt><dd>{{ query.get_priority_display }}</dd>
+    <dt>Student</dt><dd>{{ query.student.full_name }}<br>{{ query.student.student_profile.roll_number }}, {{ query.student.student_profile.course }}<br>{{ query.student.email }}<br>{{ query.student.student_profile.mobile }}</dd>
+    {% endif %}
+  </dl>
+  <h2>Progress</h2>
+  <ol class="history">{% for row in history %}<li><strong>{{ row.get_to_status_display }}</strong><br><small>{{ row.created_at|date:"j M Y, g:i a" }}, {{ row.changed_by.full_name|default:"System" }}</small>{% if row.remarks %}<br>{{ row.remarks }}{% endif %}</li>{% endfor %}</ol>
+  {% if assignments %}<h2>Assignments</h2>
+  <ol class="history">{% for row in assignments %}<li><strong>{{ row.get_action_display }}</strong>{% if row.to_staff %} to {{ row.to_staff.user.full_name }}{% endif %}{% if row.to_department %}, {{ row.to_department }}{% endif %}<br><small>{{ row.created_at|date:"j M Y, g:i a" }}, {{ row.changed_by.full_name|default:"System" }}</small>{% if row.reason %}<br>{{ row.reason }}{% endif %}</li>{% endfor %}</ol>{% endif %}
+</aside>
+</div>
+{% endblock %}

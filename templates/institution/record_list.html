@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}{{ kind.title }}{% endblock %}
+{% block content %}
+<div class="page-head"><h1>{{ kind.title }}</h1><a class="btn btn-primary" href="{{ new_url }}">Add {{ kind.singular }}</a></div>
+<form method="get" class="panel">
+  <div class="filters">
+    <div class="field"><label class="form-label" for="search">Search</label><input class="form-control" id="search" name="search" maxlength="100" value="{{ search }}"></div>
+    <div class="field"><label class="form-label" for="active">Status</label><select class="form-select" id="active" name="active"><option value="">Any</option><option value="yes"{% if active == 'yes' %} selected{% endif %}>Active</option><option value="no"{% if active == 'no' %} selected{% endif %}>Deactivated</option></select></div>
+  </div>
+  <button class="btn btn-primary">Apply filters</button>
+  {% if filtered %}<a class="btn btn-link" href="{{ list_url }}">Clear</a>{% endif %}
+</form>
+{% if rows %}
+<table class="table stack-table">
+  <thead><tr>{% for label, name in kind.columns %}<th scope="col">{{ label }}</th>{% endfor %}<th scope="col">Status</th></tr></thead>
+  <tbody>{% for row in rows %}<tr>
+    {% for label, value in row.cells %}<td data-label="{{ label }}">{% if forloop.first %}<a href="{{ row.url }}">{{ value }}</a>{% else %}{{ value|default_if_none:"None" }}{% endif %}</td>{% endfor %}
+    <td data-label="Status">{% if row.record.is_active %}<span class="status status-approved">Active</span>{% else %}<span class="status">Deactivated</span>{% endif %}</td>
+  </tr>{% endfor %}</tbody>
+</table>
+{% include "includes/pager.html" %}
+{% else %}<p class="empty">{% if filtered %}Nothing matches these filters.{% else %}Nothing here yet. Add the first {{ kind.singular }}.{% endif %}</p>{% endif %}
+{% endblock %}

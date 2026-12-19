@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}Staff{% endblock %}
+{% block content %}
+<div class="page-head"><h1>Staff</h1><a class="btn btn-primary" href="{% url 'staff-new' %}">Add staff member</a></div>
+<form method="get" class="panel">
+  <div class="filters">{% for field in filter_form %}{% include "includes/field.html" %}{% endfor %}</div>
+  <button class="btn btn-primary">Apply filters</button>
+  {% if filtered %}<a class="btn btn-link" href="{% url 'staff' %}">Clear</a>{% endif %}
+</form>
+{% if page.object_list %}
+<table class="table stack-table">
+  <thead><tr><th scope="col">Name</th><th scope="col">Code</th><th scope="col">Department</th><th scope="col">Designation</th><th scope="col">Account</th></tr></thead>
+  <tbody>{% for member in page %}<tr>
+    <td data-label="Name"><span><a href="{% url 'staff-edit' member.pk %}">{{ member.full_name }}</a><br><small class="text-secondary">{{ member.email }}</small></span></td>
+    <td data-label="Code">{{ member.staff_profile.employee_code }}</td>
+    <td data-label="Department">{{ member.staff_profile.department }}</td>
+    <td data-label="Designation">{{ member.staff_profile.designation }}</td>
+    <td data-label="Account">{% if member.is_active %}<span class="status status-approved">Active</span>{% else %}<span class="status">Deactivated</span>{% endif %}</td>
+  </tr>{% endfor %}</tbody>
+</table>
+{% include "includes/pager.html" %}
+{% else %}<p class="empty">{% if filtered %}No staff match these filters.{% else %}No staff accounts yet.{% endif %}</p>{% endif %}
+{% endblock %}

@@ -1,0 +1,3 @@
+{% if form %}<details class="action"{% if failed == action %} open{% endif %}><summary>{{ title }}</summary>
+<form method="post" action="{% url 'query-action' query.pk action %}" novalidate>{% csrf_token %}<input type="hidden" name="lock_version" value="{{ query.lock_version|stringformat:'d' }}">
+{% include "includes/visible_fields.html" %}<button class="btn {{ style|default:'btn-primary' }}">{{ button }}</button></form></details>{% endif %}

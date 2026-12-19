@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}Queries{% endblock %}
+{% block content %}
+<div class="page-head"><h1>{% if user.role == 'student' %}My queries{% elif user.role == 'staff' %}Queries assigned to me{% else %}All queries{% endif %}</h1>
+{% if user.role == 'student' %}<a class="btn btn-primary" href="{% url 'query-new' %}">New query</a>{% endif %}</div>
+<form method="get" class="panel">
+  <div class="filters">{% include "includes/field.html" with field=filter_form.search %}{% include "includes/field.html" with field=filter_form.status %}</div>
+  <details class="more-filters"{% if filtered %} open{% endif %}><summary>More filters and sorting</summary>
+  <div class="filters">{% for field in filter_form %}{% if field.name != 'search' and field.name != 'status' %}{% include "includes/field.html" %}{% endif %}{% endfor %}</div></details>
+  <button class="btn btn-primary">Apply filters</button>
+  {% if filtered %}<a class="btn btn-link" href="{% url 'queries' %}">Clear</a>{% endif %}
+</form>
+{% if page.object_list %}
+<table class="table stack-table">
+  <thead><tr><th scope="col">Query</th>{% if user.role != 'student' %}<th scope="col">Student</th>{% endif %}<th scope="col">Department</th>{% if user.role != 'staff' %}<th scope="col">Handled by</th>{% endif %}{% if user.role != 'student' %}<th scope="col">Priority</th>{% endif %}<th scope="col">Sent</th><th scope="col">Status</th></tr></thead>
+  <tbody>{% for query in page %}<tr>
+    <td data-label="Query"><span><a href="{% url 'query-detail' query.pk %}">{{ query.subject }}</a><br><small class="text-secondary">{{ query.query_number }}</small></span></td>
+    {% if user.role != 'student' %}<td data-label="Student">{{ query.student.full_name }}</td>{% endif %}
+    <td data-label="Department">{{ query.department|default_if_none:"Not decided" }}</td>
+    {% if user.role != 'staff' %}<td data-label="Handled by">{{ query.assigned_staff.user.full_name|default:"Not assigned" }}</td>{% endif %}
+    {% if user.role != 'student' %}<td data-label="Priority">{{ query.get_priority_display }}</td>{% endif %}
+    <td data-label="Sent">{{ query.created_at|date:"j M Y" }}</td>
+    <td data-label="Status"><span class="status status-{{ query.status }}">{{ query.get_status_display }}</span></td>
+  </tr>{% endfor %}</tbody>
+</table>
+{% include "includes/pager.html" %}
+{% else %}<p class="empty">{% if filtered %}No queries match these filters.{% elif user.role == 'student' %}You have not sent any queries yet.{% elif user.role == 'staff' %}No queries are assigned to you.{% else %}No queries have been sent yet.{% endif %}</p>{% endif %}
+{% endblock %}

@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}Choose a new password{% endblock %}
+{% block content %}
+<div class="narrow">
+{% if validlink %}
+  <h1>Choose a new password</h1>
+  <form method="post" novalidate>{% csrf_token %}{% for field in form %}{% include "includes/field.html" %}{% endfor %}
+  <button class="btn btn-primary w-100">Save password</button></form>
+{% else %}
+  <h1>This link no longer works</h1>
+  <p>Reset links work once and expire after one hour.</p>
+  <a class="btn btn-primary" href="{% url 'password-reset' %}">Get a new link</a>
+{% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,19 @@
+name: CI
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Create throwaway settings
+        run: |
+          sed "s/change-me/ci-$(openssl rand -hex 32)/" .env.example > .env
+      - run: docker compose build web
+      - run: docker compose run --rm --no-deps web ruff check .
+      - run: docker compose run --rm --no-deps web ruff format --check .
+      - run: docker compose up -d --wait mysql redis
+      - run: docker compose run --rm web python manage.py makemigrations --check --dry-run
+      - run: docker compose run --rm web pytest -p no:cacheprovider

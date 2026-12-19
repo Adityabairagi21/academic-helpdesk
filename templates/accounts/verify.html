@@ -1,0 +1,8 @@
+{% extends "base.html" %}
+{% block title %}Verify your email{% endblock %}
+{% block content %}
+<div class="narrow">
+<h1>Verify your email</h1>
+<p>Enter your registration password to verify {{ owner.email }}. If you did not register, close this page.</p>{% include "includes/form_errors.html" %}<form method="post" novalidate>{% csrf_token %}{% for field in form %}{% include "includes/field.html" %}{% endfor %}<button class="btn btn-primary w-100">Verify email</button></form>
+</div>
+{% endblock %}

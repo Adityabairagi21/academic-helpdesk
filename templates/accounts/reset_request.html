@@ -1,0 +1,8 @@
+{% extends "base.html" %}
+{% block title %}Reset password{% endblock %}
+{% block content %}
+<div class="narrow"><h1>Reset your password</h1>
+<p class="text-secondary">Enter your account email and we will send you a link.</p>
+<form method="post" novalidate>{% csrf_token %}{% for field in form %}{% include "includes/field.html" %}{% endfor %}
+<button class="btn btn-primary w-100">Send reset link</button></form></div>
+{% endblock %}
