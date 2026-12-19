@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Assistant{% endblock %}
+{% block content %}
+<div class="query-layout">
+<section class="query-main">
+<div class="page-head"><h1>Assistant</h1>{% if session %}<a class="btn btn-outline-secondary" href="{% url 'assistant' %}">New chat</a>{% endif %}</div>
+{% if not session %}<p>Ask about rules, dates, fees and procedures. Answers come from the college's official documents and show their source. The assistant cannot see your marks, attendance or dues.</p>{% endif %}
+{% for message in thread %}
+{% if message.role == 'user' %}<article class="message"><header><strong>You</strong></header>{{ message.content|linebreaks }}</article>
+{% else %}<article class="message from-staff"{% if forloop.last %} id="latest"{% endif %}><header><strong>Assistant</strong></header>
+{% if message.status != 'done' %}
+<p id="waiting" role="status" data-url="/api/v1/chat/messages/{{ message.pk|stringformat:'d' }}">Looking through the documents. This can take up to a minute.</p>
+<noscript><p><a href="{{ request.path }}">Check for the answer</a></p></noscript>
+{% else %}
+{{ message.content|linebreaks }}
+{% include "assistant/sources.html" %}
+<div class="actions">
+{% if message.outcome == 'answered' %}<form method="post" action="{% url 'answer-rating' message.pk %}" class="rating">{% csrf_token %}<span>Was this helpful?</span> <button class="btn btn-outline-secondary" name="helpful" value="yes"{% if message.feedback.helpful %} aria-pressed="true"{% endif %}>Yes</button> <button class="btn btn-outline-secondary" name="helpful" value="no"{% if message.feedback and not message.feedback.helpful %} aria-pressed="true"{% endif %}>No</button></form>{% endif %}
+{% if message.helpdesk_query %}<a class="btn btn-link" href="{% url 'query-detail' message.helpdesk_query.pk %}">Sent as query {{ message.helpdesk_query.query_number }}</a>{% else %}<a class="btn {% if message.outcome == 'answered' %}btn-link{% else %}btn-primary{% endif %}" href="{% url 'answer-query' message.pk %}">Send to the helpdesk</a>{% endif %}
+</div>
+{% endif %}</article>{% endif %}
+{% endfor %}
+{% if not waiting %}
+{% include "includes/form_errors.html" %}
+<form method="post" class="panel" novalidate>{% csrf_token %}{% include "includes/field.html" with field=form.question %}<button class="btn btn-primary">Ask</button></form>
+<p class="text-secondary">The assistant can be wrong. Check the source before you act on an answer.</p>
+{% endif %}
+</section>
+<aside class="query-side"><h2>Your chats</h2>
+{% if sessions %}<ul class="history">{% for item in sessions %}<li><a href="{{ item.get_absolute_url }}"{% if item == session %} aria-current="page"{% endif %}>{{ item.title }}</a><br><small>{{ item.updated_at|date:"j M Y" }}</small></li>{% endfor %}</ul>{% else %}<p class="text-secondary">Your earlier questions will appear here.</p>{% endif %}
+</aside></div>
+{% endblock %}
+{% block scripts %}{% if waiting %}<script src="{% static 'js/chat.js' %}" defer></script>{% endif %}{% endblock %}

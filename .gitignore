@@ -7,3 +7,7 @@ __pycache__/
 /media/
 /staticfiles/
 node_modules/
+/evaluation/results/
+/tls/
+.env.prod
+/backups/

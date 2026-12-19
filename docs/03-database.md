@@ -295,6 +295,7 @@ erDiagram
   moves only after the new version is fully indexed and verified, so a failed replacement leaves the old one serving.
 - **Source snapshots.** `chat_message_sources` and `query_draft_sources` copy title, version, page and excerpt. An old
   answer still shows what it was based on after the document changes.
+- **One analysis per query.** `query_ai_analysis` holds one row per query and is also its job queue.
 - **Analysis vs query.** AI output lives in `query_ai_analysis`; the values in force live on the query. Corrections
   therefore never erase the original suggestion, which also gives a measurable AI accuracy rate.
 - **Two histories.** Status and assignment are separate append-only tables written in the same transaction as the change.

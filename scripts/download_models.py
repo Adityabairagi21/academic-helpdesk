@@ -5,7 +5,7 @@ import sys
 
 from huggingface_hub import snapshot_download
 
-FILES = ["*.json", "pytorch_model.bin", "sentencepiece.bpe.model"]
+FILES = ["*.json", "pytorch_model.bin", "model.safetensors", "sentencepiece.bpe.model"]
 
 with open(sys.argv[1]) as config:
     models = json.load(config)

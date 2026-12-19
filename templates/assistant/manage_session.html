@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}Chat{% endblock %}
+{% block content %}
+<div class="medium"><p><a href="{% url 'manage-assistant' %}">Assistant answers</a></p>
+<h1 class="wrap">{{ session.title }}</h1><p class="text-secondary">{{ session.user.full_name }}, {{ session.created_at|date:"j M Y" }}</p>
+{% for message in thread %}<article class="message{% if message.role == 'assistant' %} from-staff{% endif %}">
+<header><strong>{{ message.get_role_display }}</strong>{% if message.role == 'assistant' %} <span class="kind">{{ message.get_outcome_display }}</span>{% endif %}</header>
+{{ message.content|linebreaks }}
+{% if message.rewritten_question %}<p class="text-secondary">Understood as: {{ message.rewritten_question }}</p>{% endif %}
+{% if message.role == 'assistant' %}{% include "assistant/sources.html" %}{% if message.feedback %}<p>Rated {% if message.feedback.helpful %}helpful{% else %}not helpful{% endif %}.</p>{% endif %}{% endif %}
+</article>{% endfor %}</div>
+{% endblock %}

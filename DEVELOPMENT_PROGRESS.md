@@ -1,6 +1,6 @@
 # Development progress
 
-**Current state:** Phases 0 to 5 complete locally (2026-12-19). The CI workflow is written but has never run, because there is no remote repository.
+**Current state:** Phases 0 to 8 complete locally (2026-12-19). The CI workflow is written but has never run, because there is no remote repository.
 
 | Area | Status |
 |---|---|
@@ -11,14 +11,19 @@
 | Phase 3 Helpdesk | Complete locally |
 | Phase 4 Notifications | Complete locally |
 | Phase 5 Knowledge base | Complete locally |
-| Phases 6 to 10 | Not started |
+| Phase 6 Assistant | Complete locally, one quality target missed (see below) |
+| Phase 7 AI help for staff | Complete locally |
+| Phase 8 Reports | Complete locally |
+| Phase 9 Hardening | In progress |
+| Phase 10 Release | In progress |
 
 ## Run it
 
 1. Start Docker Desktop.
 2. If `.env` is missing, copy `.env.example` to `.env` and replace each `change-me`.
-3. Once per computer, download the embedding model (2.3 GB):
+3. Once per computer, download the embedding model and the reranker (4.6 GB), then the language model (2.5 GB):
    `docker compose run --rm models`
+   `docker compose up -d --wait ollama && docker compose exec ollama ollama pull qwen3:4b-instruct-2507-q4_K_M`
 4. `docker compose up -d --wait`, then open http://localhost:8080
 
 | Task | Command |
@@ -28,10 +33,10 @@
 | First real admin | `docker compose exec web python manage.py createsuperuser` |
 | Lint | `docker compose run --rm --no-deps web ruff check --no-cache .` |
 | Migration check | `docker compose run --rm web python manage.py makemigrations --check --dry-run` |
-| Recreate all vectors (Chroma lost, or new model) | `docker compose exec documents python manage.py rebuild_index` |
+| Recreate all vectors (Chroma lost, or new model) | `docker compose exec ai python manage.py rebuild_index` |
 | Stop, keeping data | `docker compose stop` |
 
-After changing `requirements/*.in`, recompile the `.txt` files with `pip-compile --generate-hashes` inside a Linux container, then rebuild.
+After changing `requirements/*.in`, recompile the `.txt` files with `uv pip compile --generate-hashes` inside a Linux container, then rebuild.
 
 ## Phase 0 results
 
@@ -133,7 +138,7 @@ Built: document upload (PDF, DOCX, TXT), versions with validity dates, readers b
 - `current_version` in MySQL decides what can be used. It moves only after the new vectors are stored and checked.
 - Every read goes through `usable_versions(user)` in `apps/knowledge/selectors.py`: live version, valid today, not hidden, readable by this person. Phase 6 search must use it too.
 - The job row in MySQL is the queue, so a Redis outage only delays processing. A job is tried 5 times, then marked failed.
-- Only the `documents` service loads the model. It used about 2.7 GB of memory.
+- Only the `ai` service loads the models (it was called `documents` in this phase).
 
 **Choices made**
 
@@ -142,8 +147,52 @@ Built: document upload (PDF, DOCX, TXT), versions with validity dates, readers b
 - Limits: 25 MB a file, 1,000 pages, 3,000 searchable parts. Scanned PDFs are refused, not indexed empty.
 - Replaced text stays in MySQL for history but can never be found.
 
-**Known limits:** only made-up handbooks were tested. Real institutional documents are needed to judge reading quality, especially multi-column pages and complex tables. `/documents/search` belongs to Phase 6.
+**Known limits:** only made-up handbooks were tested. Real institutional documents are needed to judge reading quality, especially multi-column pages and complex tables. `/documents/search` came in Phase 7.
 
 **Technical decisions:** see `docs/01` sections 1.2 and 1.3, and `docs/02`. Docker data is stored in `D:\docker-data`.
 
-**Next step:** Phase 6: retrieval, reranking, evidence gate and answers (adds Ollama and a reranking model).
+## Phase 6 results
+
+Built: the assistant for students (search by meaning and keyword, reranking, an evidence threshold, answers with sources, follow-up questions, Hinglish and Hindi), chat history, feedback, sending a question on to the helpdesk, and Admin review.
+
+Measured on 80 made-up held-out questions about 12 made-up documents. Nothing was tuned on them. Run it again with `evaluation/README.md`.
+
+| Measure | Target | Result |
+|---|---|---|
+| Right passage in the first five | 90% | 100% |
+| Citation points to the right passage | 95% | 100% |
+| Refuses when the documents have no answer | 95% | 100% |
+| Passages shown that the person may not read, or old versions | 0 | 0 |
+| Answers with a wrong or unsupported statement | 0 | **2 of 52: target missed** |
+| Questions handled correctly | none set | 74 of 80 |
+| Time for an English answer, typical and slowest 5% | none set | 5.5 s and 8.0 s |
+
+The two wrong answers, both shown with sources:
+
+- "What is the last bus on Saturday and when does the library close that day?" The answer said the library is closed on Saturday. The document says 10 am to 4 pm.
+- Two documents give different gym fees. The answer named both, then called one "the primary source" without any basis. The automatic check passed this one; it was found by reading the answers.
+
+The other four failures were refusals of questions that had an answer. So the assistant is usually right but not always, and every answer tells the student to check the source. A person from the college should judge answers on real documents before launch.
+
+- Outage drill with Ollama, Chroma and Redis stopped in turn: pages stayed up, questions closed with a clear message in about a second, and answers returned by themselves within 30 seconds.
+- Pages checked for each role at 360, 992 and 1440 px: no overflow, no console errors.
+
+**Fixed during checks:** polling a finished answer that had sources returned a 500 error; an instruction hidden in a document was obeyed, so such sentences are now removed before the model reads them; Ollama kept old prompts in up to 8 GB of memory, which is now turned off.
+
+## Phase 7 results
+
+Built: a suggested category, priority and mood for each new query, similar earlier queries, suggested replies from documents, and document search for staff.
+
+- On 30 made-up queries (`evaluate_triage`): category right for 27, priority for 28, mood for 28. The instructions were improved once using the same 30, so expect somewhat less on new queries.
+- Queries that mention danger, such as ragging, threats or self-harm, are always urgent. This uses a word list, not the model, so it can miss unusual wording.
+- A suggested reply took about 3 seconds. The student cannot see it before it is sent.
+- The similarity limit (0.6) is a starting value. It needs real queries to set properly.
+
+## Phase 8 results
+
+Built: reports on queries, documents and the assistant with Excel and CSV download, My work for staff, and System status.
+
+- 516 tests pass on MySQL 8.4; lint and migration check clean. This covers Phases 0 to 8.
+- Pages checked for each role at 360, 992 and 1440 px: no overflow, no console errors.
+
+**Next step:** finish Phases 9 and 10.

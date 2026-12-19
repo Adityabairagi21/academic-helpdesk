@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}System status{% endblock %}
+{% block content %}
+<h1>System status</h1>
+{% if health.status == 'ok' %}<div class="alert alert-success">All parts are working.</div>{% else %}<div class="alert alert-warning">Some parts are not working. Queries can still be sent and answered while MySQL works.</div>{% endif %}
+{% with parts=health.parts %}<table class="table stack-table"><thead><tr><th scope="col">Part</th><th scope="col">Status</th><th scope="col">Without it</th></tr></thead><tbody>
+<tr><td data-label="Part">MySQL</td><td data-label="Status">{{ parts.mysql|yesno:"Working,Down" }}</td><td data-label="Without it">Nothing works</td></tr>
+<tr><td data-label="Part">Redis</td><td data-label="Status">{{ parts.redis|yesno:"Working,Down" }}</td><td data-label="Without it">Emails and document processing wait, the assistant stops</td></tr>
+<tr><td data-label="Part">Chroma</td><td data-label="Status">{{ parts.chroma|yesno:"Working,Down" }}</td><td data-label="Without it">The assistant, suggested replies and document processing stop</td></tr>
+<tr><td data-label="Part">Ollama</td><td data-label="Status">{{ parts.ollama|yesno:"Working,Down" }}</td><td data-label="Without it">The assistant and AI suggestions stop</td></tr>
+<tr><td data-label="Part">Language model</td><td data-label="Status">{{ parts.language_model|yesno:"Installed,Not installed" }}</td><td data-label="Without it">{{ health.model }} must be downloaded</td></tr></tbody></table>{% endwith %}
+<h2>Waiting work</h2>
+{% with w=health.oldest_waiting_seconds %}<dl class="figures">
+<div><dt>Oldest question</dt><dd>{% if w.questions is None %}None{% else %}{{ w.questions }} s{% endif %}</dd></div>
+<div><dt>Oldest query to analyse</dt><dd>{% if w.query_analysis is None %}None{% else %}{{ w.query_analysis }} s{% endif %}</dd></div>
+<div><dt>Oldest document</dt><dd>{% if w.documents is None %}None{% else %}{{ w.documents }} s{% endif %}</dd></div>
+<div><dt>Oldest email</dt><dd>{% if w.emails is None %}None{% else %}{{ w.emails }} s{% endif %}</dd></div></dl>{% endwith %}
+<p class="text-secondary">If a number keeps growing, the worker that does this job has stopped.</p>
+{% endblock %}

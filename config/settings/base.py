@@ -29,6 +29,10 @@ INSTALLED_APPS = [
     "apps.notifications",
     "apps.helpdesk",
     "apps.knowledge",
+    "apps.ai",
+    "apps.assistant",
+    "apps.triage",
+    "apps.reports",
 ]
 
 MIDDLEWARE = [
@@ -109,7 +113,14 @@ CELERY_TASK_ACKS_LATE = True
 CELERY_TASK_REJECT_ON_WORKER_LOST = True
 CELERY_WORKER_PREFETCH_MULTIPLIER = 1
 CELERY_TASK_DEFAULT_QUEUE = "notifications"
-CELERY_TASK_ROUTES = {"apps.knowledge.tasks.process_due": {"queue": "documents"}}
+CELERY_TASK_ROUTES = {
+    "apps.knowledge.tasks.process_due": {"queue": "documents"},
+    "apps.assistant.tasks.answer": {"queue": "chat"},
+    "apps.assistant.tasks.warm_up": {"queue": "chat"},
+    "apps.triage.tasks.draft": {"queue": "analysis"},
+    "apps.triage.tasks.search": {"queue": "analysis"},
+    "apps.triage.tasks.analyse_due": {"queue": "analysis"},
+}
 CELERY_BEAT_SCHEDULE = {
     "clear-expired-sessions": {
         "task": "apps.accounts.tasks.clear_expired_sessions",
@@ -119,6 +130,16 @@ CELERY_BEAT_SCHEDULE = {
         "task": "apps.notifications.tasks.sweep",
         "schedule": 60.0,
         # Runs missed during an outage are not worth repeating.
+        "options": {"expires": 50},
+    },
+    "close-late-answers": {
+        "task": "apps.assistant.tasks.close_late",
+        "schedule": 60.0,
+        "options": {"expires": 50},
+    },
+    "sweep-triage": {
+        "task": "apps.triage.tasks.sweep",
+        "schedule": 60.0,
         "options": {"expires": 50},
     },
     "sweep-documents": {
@@ -132,13 +153,31 @@ CELERY_BEAT_SCHEDULE = {
     },
 }
 CELERY_BROKER_CONNECTION_RETRY_ON_STARTUP = True
-CELERY_BROKER_TRANSPORT_OPTIONS = {"socket_connect_timeout": 2}
+CELERY_BROKER_TRANSPORT_OPTIONS = {
+    "socket_connect_timeout": 2,
+    # A worker with several queues empties them in the order given on its command line.
+    "queue_order_strategy": "priority",
+}
 
 CHROMA_HOST = os.environ.get("CHROMA_HOST", "chroma")
 CHROMA_PORT = 8000
+CHROMA_PREFIX = os.environ.get("CHROMA_PREFIX", "chunks")
 # Exact model revisions, shared with scripts/download_models.py.
-EMBEDDING_MODEL = json.loads((BASE_DIR / "config/models.json").read_text())["embedding"]
+_MODELS = json.loads((BASE_DIR / "config/models.json").read_text())
+EMBEDDING_MODEL, RERANKER_MODEL = _MODELS["embedding"], _MODELS["reranker"]
 MODEL_DIR = os.environ.get("MODEL_DIR", "/models")
+OLLAMA_URL = os.environ.get("OLLAMA_URL", "http://ollama:11434")
+
+# Passages scored by the reranker for each question. This is most of the wait on a CPU.
+RERANK_CANDIDATES = int(os.environ.get("RERANK_CANDIDATES", "10"))
+EVIDENCE_PASSAGES = 5
+# Below this score a passage is not evidence. Chosen on the tuning set in evaluation/.
+EVIDENCE_THRESHOLD = 0.03
+CHAT_LIMIT_PER_HOUR = 40
+# Drafts and document searches together, for each staff member.
+STAFF_AI_LIMIT_PER_HOUR = 60
+# A question still open after this long is closed as failed.
+CHAT_DEADLINE_SECONDS = 240
 
 AUTH_USER_MODEL = "accounts.User"
 AUTHENTICATION_BACKENDS = ["apps.accounts.backends.ApprovedUserBackend"]
@@ -193,6 +232,8 @@ REST_FRAMEWORK = {
     "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.IsAuthenticated"],
     "EXCEPTION_HANDLER": "apps.core.api.exception_handler",
     "DEFAULT_RENDERER_CLASSES": ["rest_framework.renderers.JSONRenderer"],
+    # Exports use ?format=csv or xlsx themselves.
+    "URL_FORMAT_OVERRIDE": None,
 }
 
 SESSION_COOKIE_HTTPONLY = True

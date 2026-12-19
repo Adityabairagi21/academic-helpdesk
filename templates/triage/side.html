@@ -1,0 +1,10 @@
+{% if analysis %}<h2>AI suggestion</h2>
+{% if analysis.status == 'done' %}<dl class="facts">
+<dt>Category</dt><dd>{{ analysis.suggested_category|default_if_none:"None fits" }}</dd>
+<dt>Priority</dt><dd>{{ analysis.get_suggested_priority_display }}</dd>
+<dt>Mood</dt><dd>{{ analysis.get_sentiment_display }}</dd></dl>
+{% elif analysis.status == 'failed' %}<p class="text-secondary">This query could not be analysed.</p>
+{% else %}<p class="text-secondary">Not analysed yet.</p>{% endif %}
+{% if user.role == 'admin' and analysis.status != 'queued' %}<form method="post" action="{% url 'analysis-retry' query.pk %}" class="mb-3">{% csrf_token %}<button class="btn btn-outline-secondary">Analyse again</button></form>{% endif %}{% endif %}
+{% if similar %}<h2>Similar queries</h2>
+<ul class="history">{% for match in similar %}<li><strong>{% if match.can_open %}<a href="{% url 'query-detail' match.similar_id %}">{{ match.similar.subject }}</a>{% else %}{{ match.similar.subject }}{% endif %}</strong><br><small>{{ match.similar.query_number }}, {{ match.similar.get_status_display }}</small>{% if match.resolution %}<details><summary>How it was resolved</summary>{{ match.resolution|linebreaks }}</details>{% endif %}</li>{% endfor %}</ul>{% endif %}

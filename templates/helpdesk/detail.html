@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load static %}
 {% block title %}{{ query.query_number }}{% endblock %}
 {% block content %}
 <p><a href="{% url 'queries' %}">{% if user.role == 'student' %}My queries{% else %}Queries{% endif %}</a></p>
@@ -15,6 +16,7 @@
   <article class="message{% if message.sender_role == 'staff' %} from-staff{% endif %}"><header><strong>{{ message.sender.full_name }}</strong>{% if message.sender_role == 'staff' %}, staff{% endif %} <time datetime="{{ message.created_at|date:'c' }}">{{ message.created_at|date:"j M Y, g:i a" }}</time>{% if message.kind != 'reply' %}<span class="kind">{{ message.get_kind_display }}</span>{% endif %}</header>
   {{ message.body|linebreaks }}{% include "helpdesk/files.html" with files=message.attachments.all %}</article>
   {% endfor %}
+  {% include "triage/draft.html" %}
   {% if composer %}
   <form method="post" action="{% url 'query-action' query.pk 'reply' %}" enctype="multipart/form-data" class="panel" novalidate>{% csrf_token %}<input type="hidden" name="lock_version" value="{{ query.lock_version|stringformat:'d' }}">
     {% include "includes/visible_fields.html" with form=composer %}
@@ -49,6 +51,7 @@
     <dt>Student</dt><dd>{{ query.student.full_name }}<br>{{ query.student.student_profile.roll_number }}, {{ query.student.student_profile.course }}<br>{{ query.student.email }}<br>{{ query.student.student_profile.mobile }}</dd>
     {% endif %}
   </dl>
+  {% if user.role != 'student' %}{% include "triage/side.html" %}{% endif %}
   <h2>Progress</h2>
   <ol class="history">{% for row in history %}<li><strong>{{ row.get_to_status_display }}</strong><br><small>{{ row.created_at|date:"j M Y, g:i a" }}, {{ row.changed_by.full_name|default:"System" }}</small>{% if row.remarks %}<br>{{ row.remarks }}{% endif %}</li>{% endfor %}</ol>
   {% if assignments %}<h2>Assignments</h2>
@@ -56,3 +59,4 @@
 </aside>
 </div>
 {% endblock %}
+{% block scripts %}{% if draft.status == 'queued' or draft.status == 'running' %}<script src="{% static 'js/chat.js' %}" defer></script>{% endif %}{% endblock %}

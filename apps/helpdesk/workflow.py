@@ -30,6 +30,7 @@ from .models import (
     Status,
 )
 from .selectors import visible_queries
+from .signals import query_classified, query_submitted
 
 Action = QueryAssignmentHistory.Action
 Kind = QueryMessage.Kind
@@ -223,6 +224,7 @@ def submit_query(student, *, client_token, subject, description, category, files
             query.save()
             if query.status == Status.PENDING:
                 notify.waiting(query)
+            query_submitted.send(HelpdeskQuery, query=query)
             return query
     except IntegrityError:
         # The same form arrived twice at once, and the other request won.
@@ -361,6 +363,33 @@ def classify(actor, pk, *, lock_version, category, priority):
     if changes:
         audit("query.classified", query, actor=actor, changes=changes)
         _save(query)
+    query_classified.send(HelpdeskQuery, query=query, actor=actor)
+    return query
+
+
+@transaction.atomic
+def apply_suggestion(pk, *, category, priority):
+    """Use the model's suggestion only where nobody has decided yet.
+
+    A category the student chose stays. A missing one also decides the department, and the
+    assignment rule then picks the officer.
+    """
+    query = HelpdeskQuery.objects.select_for_update().get(pk=pk)
+    values = {}
+    if priority and query.status in OPEN and query.priority == HelpdeskQuery.Priority.NORMAL:
+        values["priority"] = priority
+    undecided = query.category is None and query.department is None
+    place = bool(category and undecided and query.status == Status.PENDING)
+    if place:
+        values["category"] = category
+    changes = apply_changes(query, values)
+    if not changes:
+        return query
+    audit("query.suggestion_applied", query, changes=changes)
+    if place:
+        query.department = category.department
+        _auto_assign(query)
+    _save(query)
     return query
 
 

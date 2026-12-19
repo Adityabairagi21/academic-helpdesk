@@ -35,12 +35,12 @@ flowchart TB
 | # | Step | Detail |
 |---|---|---|
 | 1 | Preprocess | Length limit, Unicode normalisation. Requests for personal records (my marks, my attendance, my dues) get a fixed reply pointing to the helpdesk. |
-| 2 | Context | Follow-ups are rewritten into a standalone question. The rewrite is stored and used for search. |
+| 2 | Context | Follow-ups and Hinglish questions are rewritten into one complete English question. The rewrite is stored and used for search. Hinglish needs this because the reranker scores Roman-script Hindi near zero. The answer stays in the student's language. |
 | 3 | Retrieve | Semantic top 30 (Chroma, filtered to the versions this user may read today, taken from MySQL) and keyword top 30 (MySQL FULLTEXT), merged by Reciprocal Rank Fusion. |
 | 4 | **Authorise** | Every candidate is re-read from MySQL: document active, version current and completed, effective today, policy allows this user. Chroma's filter is an optimisation; this is the control. |
 | 5 | Rerank | Cross-Encoder over the top 20, keep up to 5. |
 | 6 | Evidence gate | Best score below a threshold: abstain **without calling the LLM** for an answer. The threshold is calibrated on the evaluation set. |
-| 7 | Generate | Structured output: `answerable`, `answer`, `citations[]`. Evidence passages are numbered and delimited. |
+| 7 | Generate | Structured output: `answerable`, `citations[]`, `reply`, in that order. Evidence passages are numbered and delimited. |
 | 8 | Validate | Schema valid; every citation refers to a supplied passage; at least one citation; every number, date and amount in the answer appears in a cited passage. One retry, then abstain. |
 | 9 | Save | Answer, source snapshots, model, timings, outcome. |
 
@@ -70,14 +70,15 @@ for Admin.
 
 **Prompt injection:** evidence and student text are marked as untrusted, the model has nothing to act with, access control
 runs before the model, and output is escaped with a small formatting allow-list (no raw HTML, no links). Injection patterns
-in uploads are flagged to Admin. Residual risk: a malicious document could still bias an answer's wording, so upload is
-limited to Admin.
+in uploads are flagged to Admin, and sentences that give orders to the assistant are removed from a passage before the
+model reads it, even if Admin confirmed the file. In testing, the 4B model obeyed such a sentence when only told not to.
+Residual risk: an order in unusual wording can get through, so upload is limited to Admin.
 
 ## 6.4 Candidate models (chosen by evaluation, not by reputation)
 
 | Role | Development (6 GB GPU) | Production candidates |
 |---|---|---|
-| LLM | Qwen3 4B, 4-bit | Qwen3 8B or 14B |
+| LLM | Qwen3 4B Instruct 2507, 4-bit (Apache 2.0) | Qwen3 8B or 14B |
 | Embeddings | bge-m3, on CPU | bge-m3 on GPU |
 | Reranker | bge-reranker-v2-m3, on CPU, fewer candidates | Same, on GPU |
 

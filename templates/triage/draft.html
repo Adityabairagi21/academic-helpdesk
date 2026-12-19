@@ -1,0 +1,18 @@
+{% if can_draft %}<section class="panel" aria-labelledby="draft-title">
+<h2 id="draft-title">Suggested reply</h2>
+{% if draft.status == 'queued' or draft.status == 'running' %}
+<p id="waiting" role="status" data-url="/api/v1/queries/{{ query.pk|stringformat:'d' }}/drafts/{{ draft.pk|stringformat:'d' }}">Reading the documents and writing a suggestion. This can take up to a minute.</p>
+<noscript><p><a href="{{ request.path }}">Check for the suggestion</a></p></noscript>
+{% elif draft.status == 'ready' %}
+<form method="post" action="{% url 'draft-send' query.pk draft.pk %}">{% csrf_token %}
+<label class="form-label" for="draft-text">Check and edit this before you send it</label>
+<textarea id="draft-text" name="text" rows="8" maxlength="5000" class="form-control" required aria-describedby="draft-help">{{ draft.text }}</textarea>
+<p class="text-secondary" id="draft-help">Written by AI from the documents below. The student sees nothing until you send it.</p>
+{% include "assistant/sources.html" with message=draft %}
+<div class="actions"><button class="btn btn-primary">Send this reply</button> <button class="btn btn-outline-secondary" formaction="{% url 'draft-discard' query.pk draft.pk %}" formnovalidate>Discard</button></div>
+</form>
+{% else %}
+<p>{% if draft.status == 'empty' %}The documents do not answer this query, so there is no suggestion.{% elif draft.status == 'failed' %}The suggestion could not be written. Try again in a few minutes, or reply yourself.{% else %}Get a draft based on the college's documents. You check and edit it before it is sent.{% endif %}</p>
+<form method="post" action="{% url 'draft-new' query.pk %}">{% csrf_token %}<button class="btn btn-outline-secondary">{% if draft %}Try again{% else %}Suggest a reply{% endif %}</button></form>
+{% endif %}
+</section>{% endif %}

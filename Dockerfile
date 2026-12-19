@@ -2,8 +2,9 @@ FROM python:3.12-slim@sha256:0f59c3b79279cf86522808185036a94dea807d1588f3c954763
 RUN apt-get update && apt-get install -y --no-install-recommends build-essential pkg-config default-libmysqlclient-dev \
     && rm -rf /var/lib/apt/lists/*
 WORKDIR /build
-COPY requirements/ requirements/
 ARG REQUIREMENTS=base
+# Only this file, so a change in one lock file does not rebuild every image.
+COPY requirements/${REQUIREMENTS}.txt requirements/
 RUN python -m venv /venv && /venv/bin/pip install --no-cache-dir --require-hashes -r requirements/${REQUIREMENTS}.txt
 
 FROM python:3.12-slim@sha256:0f59c3b79279cf86522808185036a94dea807d1588f3c954763aeb2b380e15d6

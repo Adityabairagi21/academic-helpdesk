@@ -1,0 +1,5 @@
+{% if message.sources.all %}<details class="sources"><summary>Sources ({{ message.sources.all|length }})</summary>
+{% for source in message.sources.all %}<div class="source"><p><strong>{{ source.title_snapshot }}</strong>, version {{ source.version_snapshot }}{% if source.section_snapshot %}, {{ source.section_snapshot }}{% endif %}{% if source.page_snapshot %}, {{ source.page_snapshot }}{% endif %}{% if not source.is_current %} <span class="status status-pending">No longer current</span>{% endif %}</p>
+<blockquote>{{ source.excerpt_snapshot|linebreaksbr }}</blockquote>
+{% if source.can_open %}<p><a href="{% url 'document-download' source.document_id %}">Download the current document</a></p>{% endif %}</div>{% endfor %}
+</details>{% endif %}

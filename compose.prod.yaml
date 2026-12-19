@@ -1,0 +1,230 @@
+# Production stack. See docs/08-operations.md. Settings come from .env.prod:
+#   docker compose --env-file .env.prod -f compose.prod.yaml up -d --wait
+name: academic-helpdesk-prod
+
+x-app: &app
+  image: academic-helpdesk-app:${VERSION:?set in .env.prod}
+  build:
+    context: .
+    args:
+      REQUIREMENTS: base
+  environment: &app-env
+    DJANGO_SETTINGS_MODULE: config.settings.prod
+    DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:?set in .env.prod}
+    DJANGO_ALLOWED_HOSTS: ${DJANGO_ALLOWED_HOSTS:?set in .env.prod}
+    SITE_URL: ${SITE_URL:?set in .env.prod}
+    MYSQL_DATABASE: ${MYSQL_DATABASE:?set in .env.prod}
+    # This account cannot change or delete history. Only `migrate` uses the owner account.
+    MYSQL_USER: ${MYSQL_APP_USER:?set in .env.prod}
+    MYSQL_PASSWORD: ${MYSQL_APP_PASSWORD:?set in .env.prod}
+    MYSQL_HOST: mysql
+    REDIS_URL: redis://redis:6379
+    MEDIA_ROOT: /data/media
+    EMAIL_HOST: ${EMAIL_HOST:?set in .env.prod}
+    EMAIL_PORT: ${EMAIL_PORT:-587}
+    EMAIL_HOST_USER: ${EMAIL_HOST_USER:?set in .env.prod}
+    EMAIL_HOST_PASSWORD: ${EMAIL_HOST_PASSWORD:?set in .env.prod}
+    DEFAULT_FROM_EMAIL: ${DEFAULT_FROM_EMAIL:?set in .env.prod}
+    OLLAMA_URL: ${OLLAMA_URL:-http://ollama:11434}
+  volumes:
+    - media:/data/media
+  dns_opt: ["timeout:1", "attempts:1"]
+  restart: unless-stopped
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  logging: &logging
+    driver: json-file
+    options: { max-size: 20m, max-file: "5" }
+  depends_on: &ready
+    db-grants: { condition: service_completed_successfully }
+    redis: { condition: service_healthy }
+
+x-ml: &ml
+  <<: *app
+  image: academic-helpdesk-ml:${VERSION}
+  build:
+    context: .
+    args:
+      REQUIREMENTS: ml
+  environment: &ml-env
+    <<: *app-env
+    HF_HUB_OFFLINE: "1"
+    TRANSFORMERS_OFFLINE: "1"
+    OMP_NUM_THREADS: ${ML_THREADS:-8}
+  volumes:
+    - media:/data/media
+    - models:/models:ro
+  mem_limit: 6g
+  depends_on:
+    <<: *ready
+    chroma: { condition: service_healthy }
+  healthcheck: &worker-health
+    test: ["CMD-SHELL", "celery -A config inspect ping -d celery@$$HOSTNAME --timeout 8"]
+    interval: 60s
+    timeout: 20s
+    start_period: 60s
+    retries: 3
+
+services:
+  mysql:
+    image: mysql:8.4@sha256:2eefa37102820b382a2655dd5f0d3c237dc9e7101881cf8606f0552b134676ac
+    command: --character-set-server=utf8mb4 --collation-server=utf8mb4_0900_ai_ci --innodb-buffer-pool-size=${MYSQL_BUFFER_POOL:-1G} --max-connections=200
+    environment: &mysql-env
+      MYSQL_DATABASE: ${MYSQL_DATABASE}
+      MYSQL_USER: ${MYSQL_USER:?set in .env.prod}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?set in .env.prod}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?set in .env.prod}
+    volumes:
+      - mysql:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "MYSQL_PWD=$$MYSQL_PASSWORD mysql -h127.0.0.1 -u$$MYSQL_USER -e 'SELECT 1' $$MYSQL_DATABASE"]
+      interval: 5s
+      timeout: 5s
+      retries: 60
+    restart: unless-stopped
+    logging: *logging
+
+  redis:
+    image: redis:7.4-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
+    command: redis-server --appendonly yes
+    volumes:
+      - redis:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+    logging: *logging
+
+  chroma:
+    image: chromadb/chroma:1.5.9@sha256:1e0b73a187a28757c572acba508c46f48c9e8b0acaf5c20e6d95cdedce1acdf6
+    environment:
+      ANONYMIZED_TELEMETRY: "False"
+    volumes:
+      - chroma:/data
+    healthcheck:
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8000 && printf 'GET /api/v2/heartbeat HTTP/1.0\\r\\n\\r\\n' >&3 && grep -q nanosecond <&3"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+    restart: unless-stopped
+    logging: *logging
+
+  # Start with `--profile gpu`. Without it, set OLLAMA_URL to a separate GPU server.
+  ollama:
+    image: ollama/ollama:0.40.24@sha256:f9a92abdf334d4b28a0f4549ba42b155382ed8cfb154e9a88411daa61fad8c60
+    profiles: [gpu]
+    environment:
+      OLLAMA_MAX_LOADED_MODELS: "1"
+      OLLAMA_NUM_PARALLEL: ${OLLAMA_NUM_PARALLEL:-1}
+      OLLAMA_KEEP_ALIVE: "-1"
+      # Otherwise up to 8 GB of old prompts stay in memory, which every new question misses.
+      LLAMA_ARG_CACHE_RAM: "0"
+    volumes:
+      - ollama:/root/.ollama
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 15s
+      timeout: 5s
+      retries: 6
+    restart: unless-stopped
+    logging: *logging
+
+  migrate:
+    <<: *app
+    command: python manage.py migrate --noinput
+    environment:
+      <<: *app-env
+      MYSQL_USER: ${MYSQL_USER}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD}
+    restart: "no"
+    depends_on:
+      mysql: { condition: service_healthy }
+
+  # Gives the portal's account its rights. History tables get no UPDATE or DELETE.
+  db-grants:
+    image: mysql:8.4@sha256:2eefa37102820b382a2655dd5f0d3c237dc9e7101881cf8606f0552b134676ac
+    entrypoint: ["bash", "/grant_app_user.sh"]
+    environment:
+      <<: *mysql-env
+      MYSQL_APP_USER: ${MYSQL_APP_USER}
+      MYSQL_APP_PASSWORD: ${MYSQL_APP_PASSWORD}
+    volumes:
+      - ./docker/prod/grant_app_user.sh:/grant_app_user.sh:ro
+    restart: "no"
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+
+  web:
+    <<: *app
+    command: sh -c "python manage.py collectstatic --noinput && exec gunicorn config.wsgi:application --bind 0.0.0.0:8000 --workers ${WEB_WORKERS:-4} --threads 4 --max-requests 2000 --max-requests-jitter 200"
+    volumes:
+      - media:/data/media
+      - static:/app/staticfiles
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen(u.Request('http://localhost:8000/health/ready', headers={'Host': '${DJANGO_ALLOWED_HOSTS}'.split(',')[0]}), timeout=4)"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
+  worker:
+    <<: *app
+    command: celery -A config worker --loglevel INFO --concurrency 2 --queues notifications
+    healthcheck: *worker-health
+
+  beat:
+    <<: *app
+    command: celery -A config beat --loglevel INFO --schedule /tmp/celerybeat-schedule
+
+  # Students' questions and staff suggestions. Add more of these with --scale chat=2.
+  chat:
+    <<: *ml
+    command: celery -A config worker --loglevel INFO --concurrency 1 --queues chat,analysis
+    environment:
+      <<: *ml-env
+      WARM_UP: "1"
+
+  documents:
+    <<: *ml
+    command: celery -A config worker --loglevel INFO --concurrency 1 --queues documents
+
+  # Run once per server: docker compose --env-file .env.prod -f compose.prod.yaml run --rm models
+  models:
+    image: academic-helpdesk-ml:${VERSION}
+    profiles: [setup]
+    user: root
+    command: python scripts/download_models.py config/models.json
+    volumes:
+      - models:/models
+
+  nginx:
+    image: nginx:stable-alpine@sha256:83cc137be6094da4a311e2882a048eb15d463ff06250f4c05dd611d27468bdce
+    ports:
+      - "${HTTP_PORT:-80}:80"
+      - "${HTTPS_PORT:-443}:443"
+    volumes:
+      - ./docker/prod/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./docker/nginx/proxy_app.conf:/etc/nginx/proxy_app.conf:ro
+      - ${TLS_DIR:?set in .env.prod}:/etc/nginx/tls:ro
+      - static:/data/static:ro
+    depends_on:
+      web: { condition: service_healthy }
+    restart: unless-stopped
+    logging: *logging
+
+volumes:
+  mysql:
+  redis:
+  media:
+  static:
+  chroma:
+  models:
+  ollama:

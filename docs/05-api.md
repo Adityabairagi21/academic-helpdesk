@@ -54,7 +54,7 @@ Object-level rules from document 4 apply on top of the role.
 | Method | Path | Role | Purpose |
 |---|---|---|---|
 | GET | /documents, /documents/{id} | S T A | Limited by access policy |
-| POST | /documents/search | T A | Retrieval search, no generation; 202. Built in Phase 6 |
+| POST | /documents/search | T A | Retrieval search, no generation; 202. Built in Phase 7, with the staff drafts that use it |
 | GET | /documents/{id}/download | S T A | Current version; Admin may pass `version` |
 | POST | /documents | A | Multipart; 202 and job |
 | PATCH | /documents/{id} | A | Metadata, active flag |
@@ -76,7 +76,7 @@ Object-level rules from document 4 apply on top of the role.
 | GET | /chat/messages/{id} | S | Poll: stage, then answer and sources |
 | PUT | /chat/messages/{id}/feedback | S | |
 | POST | /chat/messages/{id}/query-draft | S | Editable subject and description; nothing is submitted |
-| GET | /rag/sessions, /rag/sessions/{id} | A | Audited |
+| GET | /rag/sessions/{id} | A | Audited |
 | GET | /rag/messages | A | Filter answered, unanswered, failed, rating |
 
 ## Helpdesk

@@ -18,8 +18,11 @@
         <div class="collapse navbar-collapse" id="nav">
           <ul class="navbar-nav ms-auto align-items-lg-center gap-lg-2">
             {% if user.is_authenticated %}
+              {% if user.role == 'student' %}<li><a class="nav-link" href="{% url 'assistant' %}">Assistant</a></li>{% endif %}
               <li><a class="nav-link" href="{% url 'queries' %}">Queries</a></li>
+              {% if user.role == 'staff' %}<li><a class="nav-link" href="{% url 'report' 'my-work' %}">My work</a></li>{% endif %}
               {% if user.role == 'admin' %}
+                <li><a class="nav-link" href="{% url 'report' 'overview' %}">Reports</a></li>
                 <li><a class="nav-link" href="{% url 'students' %}">Students</a></li>
                 <li><a class="nav-link" href="{% url 'staff' %}">Staff</a></li>
                 <li class="dropdown">
@@ -29,13 +32,17 @@
                     <li><a class="dropdown-item" href="{% url 'categories' %}">Categories</a></li>
                     <li><a class="dropdown-item" href="{% url 'faqs' %}">FAQs</a></li>
                     <li><a class="dropdown-item" href="{% url 'manage-documents' %}">Documents</a></li>
+                    <li><a class="dropdown-item" href="{% url 'document-search' %}">Search documents</a></li>
                     <li><a class="dropdown-item" href="{% url 'manage-announcements' %}">Announcements</a></li>
+                    <li><a class="dropdown-item" href="{% url 'manage-assistant' %}">Assistant answers</a></li>
+                    <li><a class="dropdown-item" href="{% url 'system' %}">System status</a></li>
                     <li><a class="dropdown-item" href="{% url 'settings' %}">Settings</a></li>
                     <li><a class="dropdown-item" href="{% url 'audit-log' %}">Audit log</a></li>
                   </ul>
                 </li>
               {% endif %}
               {% if user.role != 'admin' %}<li><a class="nav-link" href="{% url 'documents' %}">Documents</a></li>{% endif %}
+              {% if user.role == 'staff' %}<li><a class="nav-link" href="{% url 'document-search' %}">Search documents</a></li>{% endif %}
               <li><a class="nav-link" href="{% url 'faq-page' %}">FAQs</a></li>
               {% if user.role != 'admin' %}<li><a class="nav-link" href="{% url 'announcements' %}">Announcements</a></li>{% endif %}
               <li><a class="nav-link" href="{% url 'notifications' %}">Notifications{% if unread_notifications %} <span class="badge-count">{% if unread_notifications > 99 %}99+{% else %}{{ unread_notifications }}{% endif %}<span class="visually-hidden"> unread</span></span>{% endif %}</a></li>

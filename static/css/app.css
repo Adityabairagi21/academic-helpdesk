@@ -131,3 +131,26 @@ h2 { font-size: 1.25rem; font-weight: 650; }
 .warning ul { margin-bottom: 0; padding-left: 1.25rem; }
 .action form + form { border-top: 1px solid var(--app-line); padding-top: 1rem; }
 .checks legend { font-size: 1rem; float: none; }
+.sources { margin: .75rem 0; }
+.sources summary { min-height: 2.75rem; padding-block: .6rem; font-weight: 600; cursor: pointer; }
+.source { border-top: 1px solid var(--app-line); padding: .75rem 0; }
+.source blockquote { margin: 0 0 .5rem; max-height: 16rem; overflow: auto; font-size: .925rem; color: var(--app-muted); }
+.rating { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+.rating [aria-pressed="true"] { background: var(--app-accent); border-color: var(--app-accent); color: #fff; }
+.history [aria-current] { font-weight: 600; }
+
+.tabs { display: flex; flex-wrap: wrap; gap: .25rem 1.25rem; border-bottom: 1px solid var(--app-line); margin-bottom: 1.5rem; }
+.tabs a { display: inline-flex; align-items: center; min-height: 2.75rem; text-decoration: none; border-bottom: 3px solid transparent; }
+.tabs [aria-current] { border-color: var(--app-accent); font-weight: 600; }
+.figures { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr)); }
+.figures > div { background: var(--app-surface); border: 1px solid var(--app-line); border-radius: .5rem; padding: .75rem 1rem; }
+.figures dt { font-weight: 500; font-size: .875rem; color: var(--app-muted); }
+.figures dd { margin: 0; font-size: 1.375rem; font-weight: 650; font-variant-numeric: tabular-nums; }
+.bars { max-width: 46rem; }
+.bars .bar { width: 45%; vertical-align: middle; }
+.bar progress { display: block; width: 100%; height: .75rem; appearance: none; border: 0; background: none; }
+.bar progress::-webkit-progress-bar { background: none; }
+.bar progress::-webkit-progress-value { background: var(--app-accent); border-radius: 0 4px 4px 0; }
+.bar progress::-moz-progress-bar { background: var(--app-accent); border-radius: 0 4px 4px 0; }
+
+.btn-link { --bs-btn-color: var(--app-accent); --bs-btn-hover-color: #0f3f49; padding-inline: 0; }

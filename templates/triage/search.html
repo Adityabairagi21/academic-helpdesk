@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Search documents{% endblock %}
+{% block content %}
+<h1>Search documents</h1>
+<p>Finds passages by meaning as well as by words, in the documents you may read.</p>
+{% include "includes/form_errors.html" %}
+<form method="post" action="{% url 'document-search' %}" class="panel" novalidate>{% csrf_token %}{% include "includes/field.html" with field=form.text %}<button class="btn btn-primary">Search</button></form>
+{% if search.status == 'queued' %}
+<p id="waiting" role="status" data-url="/api/v1/documents/search/{{ search.pk|stringformat:'d' }}">Searching the documents.</p>
+<noscript><p><a href="{{ request.path }}">Check for results</a></p></noscript>
+{% elif search.status == 'failed' %}<div class="alert alert-warning">The search is not available right now. Try again in a few minutes.</div>
+{% elif search %}
+{% for item in results %}<article class="message"><header><strong>{{ item.chunk.version.document.title }}</strong>{% if item.chunk.section %}, {{ item.chunk.section }}{% endif %}{% if item.pages %}, {{ item.pages }}{% endif %}</header>
+<p class="wrap">{{ item.chunk.content|linebreaksbr }}</p>
+<p><a href="{% url 'document-download' item.chunk.version.document_id %}">Download the document</a></p></article>
+{% empty %}<p class="empty">No passage matches this search.</p>{% endfor %}{% endif %}
+{% endblock %}
+{% block scripts %}{% if search.status == 'queued' %}<script src="{% static 'js/chat.js' %}" defer></script>{% endif %}{% endblock %}

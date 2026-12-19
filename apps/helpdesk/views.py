@@ -10,6 +10,7 @@ from apps.core.files import download
 from apps.core.pages import filter_query
 from apps.core.permissions import role_required
 from apps.notifications.services import mark_read
+from apps.triage.selectors import for_query
 
 from . import workflow
 from .actions import ACTIONS
@@ -121,6 +122,7 @@ def _detail(request, query, *, failed=None, status=200):
         "reopen_until": workflow.reopen_deadline(query) if "reopen" in allowed else None,
     }
     if user.role != "student":
+        context |= for_query(user, query, can_draft="reply" in allowed)
         context["assignments"] = query.assignment_history.select_related(
             "from_department",
             "to_department",

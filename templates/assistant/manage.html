@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}Assistant answers{% endblock %}
+{% block content %}
+<h1>Assistant answers</h1>
+{% include "knowledge/filters.html" %}
+{% if page.object_list %}
+<table class="table stack-table">
+  <thead><tr><th scope="col">Question</th><th scope="col">Result</th><th scope="col">Rating</th><th scope="col">Time taken</th><th scope="col">Asked</th></tr></thead>
+  <tbody>{% for message in page %}<tr>
+    <td data-label="Question"><a href="{% url 'manage-session' message.session_id %}">{{ message.question.content|truncatechars:150 }}</a></td>
+    <td data-label="Result"><span class="status{% if message.outcome == 'answered' %} status-approved{% elif message.outcome == 'failed' %} status-rejected{% else %} status-pending{% endif %}">{{ message.get_outcome_display }}</span></td>
+    <td data-label="Rating">{% if message.feedback %}{% if message.feedback.helpful %}Helpful{% else %}Not helpful{% endif %}{% else %}None{% endif %}</td>
+    <td data-label="Time taken">{% if message.seconds is not None %}{{ message.seconds }} s{% else %}Unknown{% endif %}</td>
+    <td data-label="Asked">{{ message.created_at|date:"j M Y, g:i a" }}</td>
+  </tr>{% endfor %}</tbody>
+</table>
+{% include "includes/pager.html" %}
+{% else %}<p class="empty">{% if filtered %}No answers match these filters.{% else %}No questions have been asked yet.{% endif %}</p>{% endif %}
+<p class="text-secondary">Opening a chat shows the student's name and is written to the audit log.</p>
+{% endblock %}

@@ -24,7 +24,8 @@ def embedder():
 @lru_cache
 def store():
     # One collection per model, because vectors from two models cannot be compared.
-    return ChromaStore(settings.CHROMA_HOST, settings.CHROMA_PORT, f"chunks-{embedder().key}")
+    name = f"{settings.CHROMA_PREFIX}-{embedder().key}"
+    return ChromaStore(settings.CHROMA_HOST, settings.CHROMA_PORT, name)
 
 
 def reset():

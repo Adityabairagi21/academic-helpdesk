@@ -1,8 +1,6 @@
-from datetime import datetime, time, timedelta
-
 from django.db.models import Q
-from django.utils import timezone
 
+from apps.core.dates import between
 from apps.core.permissions import has_role
 
 from .models import HelpdeskQuery, QueryAttachment
@@ -26,10 +24,6 @@ def visible_attachments(actor):
     return QueryAttachment.objects.filter(query__in=visible_queries(actor))
 
 
-def _midnight(day):
-    return timezone.make_aware(datetime.combine(day, time.min))
-
-
 def list_queries(actor, filters):
     """`filters` is the cleaned data of QueryFilterForm."""
     found = visible_queries(actor)
@@ -43,10 +37,7 @@ def list_queries(actor, filters):
             found = found.filter(**{name: filters[name]})
     if filters.get("staff"):
         found = found.filter(assigned_staff__user=filters["staff"])
-    if filters.get("date_from"):
-        found = found.filter(created_at__gte=_midnight(filters["date_from"]))
-    if filters.get("date_to"):
-        found = found.filter(created_at__lt=_midnight(filters["date_to"] + timedelta(days=1)))
+    found = found.filter(**between("created_at", filters.get("date_from"), filters.get("date_to")))
     if search := filters.get("search"):
         found = found.filter(Q(query_number__iexact=search) | Q(subject__icontains=search))
     if filters.get("ordering") == "oldest":

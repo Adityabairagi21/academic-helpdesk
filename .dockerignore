@@ -1,8 +1,14 @@
 .git
-.env
+.github
+# Secrets, certificates and backups must never end up inside an image.
+.env*
+tls
+backups
 .venv
 media
 staticfiles
+docs
+evaluation/results
 **/__pycache__
 .pytest_cache
 .ruff_cache
