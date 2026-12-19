@@ -3,10 +3,24 @@ from django.test import Client
 from django.utils import timezone
 
 from apps.accounts.models import StudentProfile, User
+from apps.core import queueing
 from apps.institution.models import Department
 
 PASSWORD = "correct-horse-battery"  # noqa: S105
 JSON = "application/json"
+
+
+@pytest.fixture(autouse=True)
+def queue_is_up(monkeypatch):
+    monkeypatch.setitem(queueing._state, "down_until", 0.0)
+
+
+@pytest.fixture
+def queue_is_down(monkeypatch):
+    def fail(*args, **kwargs):
+        raise queueing.OperationalError
+
+    monkeypatch.setattr("celery.app.task.Task.apply_async", fail)
 
 
 @pytest.fixture

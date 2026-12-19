@@ -1,6 +1,6 @@
 # Development progress
 
-**Current state:** Phases 0 to 3 complete locally (2026-12-19). The CI workflow is written but has never run, because there is no remote repository.
+**Current state:** Phases 0 to 4 complete locally (2026-12-19). The CI workflow is written but has never run, because there is no remote repository.
 
 | Area | Status |
 |---|---|
@@ -9,7 +9,8 @@
 | Phase 1 Accounts | Complete locally |
 | Phase 2 Institution | Complete locally |
 | Phase 3 Helpdesk | Complete locally |
-| Phases 4 to 10 | Not started |
+| Phase 4 Notifications | Complete locally |
+| Phases 5 to 10 | Not started |
 
 ## Run it
 
@@ -57,7 +58,7 @@ Built: registration, approval and rejection, bulk actions, roster CSV, login wit
 **Known limits**
 
 - Registration says when an email or roll number is already used.
-- If Redis is down, reset and decision emails are not sent and are not retried. Phase 4 adds durable notifications.
+- If Redis is down, the password reset and resend-verification pages say emails are unavailable and ask the person to try again. All other emails are kept and sent later (Phase 4).
 - Email goes to the worker log in development.
 
 ## Phase 2 results
@@ -93,9 +94,27 @@ Built: query submission with attachments, the full status workflow, messages, au
 
 **Left for later phases**
 
-- Nobody is notified of new replies or assignments until Phase 4.
 - `/queries/{id}/similar`, `/drafts` and `/analysis/retry` belong to Phase 7.
+
+## Phase 4 results
+
+Built: in-app notifications with an unread count, email delivery with retries, announcements by audience and department. Pages and the matching `/api/v1` endpoints.
+
+- 282 tests pass on MySQL 8.4; lint and migration check clean.
+- Pages checked for each role at 360, 992 and 1440 px: no overflow, no console errors.
+- Outage drill: two replies sent with Redis stopped were saved, and their emails went out 37 seconds after Redis returned.
+
+**How it works:** each notification is written in the same transaction as the change that caused it, and the row is also the email queue. A task sends it at once; a sweep every minute picks up anything missed. An email is tried 6 times over about 15 hours, then marked failed.
+
+**Choices made**
+
+- Emails go out for replies, information requests, resolutions, staff assignments, reopened queries and queries closed by someone other than the student. Everything else is in-app only.
+- Emails name the query but never quote messages. Links with tokens are made at sending time and not stored.
+- Admins get one "registrations waiting" notice a day, not one per student.
+- Announcements are in-app only, and their audience cannot change after publishing.
+
+**Known limits:** if a worker stops between sending an email and recording it, that email can be sent twice. Real SMTP has not been tested, because no account has been supplied.
 
 **Technical decisions:** see `docs/01` sections 1.2 and 1.3, and `docs/02`. Docker data is stored in `D:\docker-data`.
 
-**Next step:** Phase 4: notifications, email, announcements.
+**Next step:** Phase 5: document upload, versions, access policies, ingestion, indexing (adds ChromaDB and the embedding model).

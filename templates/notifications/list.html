@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}Notifications{% endblock %}
+{% block content %}
+<div class="medium">
+<div class="page-head"><h1>Notifications</h1>{% if unread_notifications %}<form method="post" action="{% url 'notifications-read' %}">{% csrf_token %}<button class="btn btn-outline-secondary">Mark all as read</button></form>{% endif %}</div>
+{% for item in page %}
+<form method="post" action="{% url 'notification-open' item.pk %}">{% csrf_token %}<button class="notice{% if not item.read_at %} unread{% endif %}"><span>{{ item.title }}</span><small>{% if not item.read_at %}New, {% endif %}{{ item.created_at|date:"j M Y, g:i a" }}</small></button></form>
+{% empty %}<p class="empty">You have no notifications yet.</p>{% endfor %}
+{% include "includes/pager.html" %}
+</div>
+{% endblock %}

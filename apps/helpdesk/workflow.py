@@ -18,6 +18,7 @@ from apps.core.exceptions import ConflictError, ThrottledError
 from apps.core.permissions import has_role
 from apps.institution.system_settings import get_settings
 
+from . import notify
 from .attachments import removed_on_error, store_files
 from .models import (
     HelpdeskQuery,
@@ -118,10 +119,12 @@ def _move(query, to, actor, remarks=""):
         query.closed_at = timezone.now()
     elif to == Status.REOPENED:
         query.resolved_at = query.closed_at = None
-    QueryStatusHistory.objects.create(
+    row = QueryStatusHistory.objects.create(
         query=query, from_status=old, to_status=to, changed_by=actor, remarks=remarks
     )
     audit("query.status_changed", query, actor=actor, changes={"status": [str(old), str(to)]})
+    if to == Status.CLOSED:
+        notify.closed(query, actor, row)
 
 
 def _save(query):
@@ -130,7 +133,7 @@ def _save(query):
 
 
 def _set_officer(query, action, actor, *, department, staff, reason=""):
-    QueryAssignmentHistory.objects.create(
+    row = QueryAssignmentHistory.objects.create(
         query=query,
         action=action,
         from_department=query.department,
@@ -146,6 +149,10 @@ def _set_officer(query, action, actor, *, department, staff, reason=""):
     }
     audit(f"query.{action.value}", query, actor=actor, changes=changes)
     query.department, query.assigned_staff = department, staff
+    if staff:
+        notify.assigned(query, row)
+    elif action == Action.FORWARDED:
+        notify.forwarded(query, row)
 
 
 def _available_officer(user_id):
@@ -182,6 +189,7 @@ def _add_message(stored, query, sender, body, files=(), kind=Kind.REPLY):
         query=query, sender=sender, sender_role=sender.role, kind=kind, body=body
     )
     store_files(stored, files, query=query, uploaded_by=sender, message=message)
+    notify.message_added(query, message)
 
 
 def submit_query(student, *, client_token, subject, description, category, files=()):
@@ -209,8 +217,11 @@ def submit_query(student, *, client_token, subject, description, category, files
             )
             audit("query.submitted", query, actor=student)
             store_files(stored, files, query=query, uploaded_by=student)
+            notify.submitted(query)
             _auto_assign(query)
             query.save()
+            if query.status == Status.PENDING:
+                notify.waiting(query)
             return query
     except IntegrityError:
         # The same form arrived twice at once, and the other request won.
@@ -281,6 +292,8 @@ def forward(actor, pk, *, lock_version, department, reason):
         _move(query, Status.PENDING, actor, f"Forwarded to {department.name}")
     _auto_assign(query, exclude=previous)
     _save(query)
+    if query.status == Status.PENDING:
+        notify.waiting(query, actor=actor)
     return query
 
 
@@ -314,7 +327,7 @@ def close(actor, pk, *, lock_version, reason=""):
 def reopen(actor, pk, *, lock_version, reason):
     query = _locked(actor, pk, "reopen", lock_version)
     _move(query, Status.REOPENED, actor)
-    QueryMessage.objects.create(
+    message = QueryMessage.objects.create(
         query=query, sender=actor, sender_role=actor.role, kind=Kind.REOPEN_REASON, body=reason
     )
     officer, available = query.assigned_staff, False
@@ -332,6 +345,10 @@ def reopen(actor, pk, *, lock_version, reason):
             )
         _move(query, Status.PENDING, None)
         _auto_assign(query)
+        if query.status == Status.PENDING:
+            notify.waiting(query)
+    else:
+        notify.message_added(query, message)
     _save(query)
     return query
 

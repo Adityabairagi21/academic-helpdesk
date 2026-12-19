@@ -9,6 +9,8 @@ urlpatterns = [
     path("", include("apps.accounts.urls")),
     path("", include("apps.institution.urls")),
     path("", include("apps.helpdesk.urls")),
+    path("", include("apps.notifications.urls")),
+    path("api/v1/", include("apps.notifications.api_urls")),
     path("api/v1/", include("apps.helpdesk.api_urls")),
     path("api/v1/", include("apps.accounts.api_urls")),
     path("api/v1/", include("apps.institution.api_urls")),

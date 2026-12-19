@@ -9,6 +9,7 @@ from django.views.decorators.http import require_GET, require_http_methods, requ
 from apps.core.exceptions import ConflictError, ThrottledError
 from apps.core.pages import filter_query
 from apps.core.permissions import role_required
+from apps.notifications.services import mark_read
 
 from . import workflow
 from .actions import ACTIONS
@@ -76,7 +77,9 @@ def query_new(request):
 @role_required(*ANY_ROLE)
 @require_GET
 def query_detail(request, pk):
-    return _detail(request, get_object_or_404(visible_queries(request.user), pk=pk))
+    query = get_object_or_404(visible_queries(request.user), pk=pk)
+    mark_read(request.user, link=request.path)
+    return _detail(request, query)
 
 
 def _detail(request, query, *, failed=None, status=200):

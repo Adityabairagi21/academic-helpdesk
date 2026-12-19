@@ -12,7 +12,6 @@ from apps.accounts import services, tasks
 from apps.accounts.models import LoginAttempt, RosterEntry, StudentProfile, User
 from apps.audit.models import AuditLog
 from apps.conftest import JSON, PASSWORD
-from apps.core import queueing
 from apps.core.models import AppendOnlyError
 from apps.institution.models import Department
 
@@ -287,13 +286,15 @@ def test_password_change_keeps_this_session_and_ends_others(make_student):
     assert signed_in(this) and not signed_in(other)
 
 
-def test_queue_outage_does_not_break_the_page(client, make_student, monkeypatch):
-    def broken(*args, **kwargs):
-        raise queueing.OperationalError
-
-    monkeypatch.setattr("apps.accounts.tasks.send_password_reset.apply_async", broken)
-    response = client.post("/password/reset", {"email": make_student().email})
-    assert response.status_code == 200
+def test_queue_outage_is_reported_the_same_for_every_address(client, make_student, queue_is_down):
+    make_student()
+    pages = {
+        client.post(url, {"email": email}).status_code
+        for url in ("/password/reset", "/register/verify")
+        for email in ("s1@example.test", "nobody@example.test")
+    }
+    assert pages == {503}
+    assert not LoginAttempt.objects.exists()
 
 
 # Roles and isolation

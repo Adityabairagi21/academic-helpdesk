@@ -15,6 +15,7 @@ from apps.core.permissions import IsAdmin
 
 from . import forms, selectors, services
 from .models import User
+from .services import NO_EMAIL
 
 BAD_LINK = "This link is not valid or has expired."
 
@@ -137,7 +138,8 @@ class RequestVerification(PublicView):
         form = forms.ResetRequestForm(body(request))
         if not form.is_valid():
             return invalid(form)
-        services.request_verification(form.cleaned_data["email"])
+        if not services.request_verification(form.cleaned_data["email"]):
+            return error("email_unavailable", NO_EMAIL, status.HTTP_503_SERVICE_UNAVAILABLE)
         return Response(status=status.HTTP_202_ACCEPTED)
 
 
@@ -163,7 +165,8 @@ class ResetPassword(PublicView):
         form = forms.ResetRequestForm(body(request))
         if not form.is_valid():
             return invalid(form)
-        services.request_password_reset(form.cleaned_data["email"])
+        if not services.request_password_reset(form.cleaned_data["email"]):
+            return error("email_unavailable", NO_EMAIL, status.HTTP_503_SERVICE_UNAVAILABLE)
         return Response(status=status.HTTP_202_ACCEPTED)
 
 

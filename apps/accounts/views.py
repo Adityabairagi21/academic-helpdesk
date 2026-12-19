@@ -22,6 +22,7 @@ from apps.core.permissions import role_required
 from . import forms, selectors, services
 from .api import staff_initial, student_initial
 from .models import StudentProfile, User
+from .services import NO_EMAIL
 
 ANY_ROLE = ("student", "staff", "admin")
 
@@ -113,8 +114,10 @@ def verify_email(request, token):
 def verify_request(request):
     form = forms.ResetRequestForm(request.POST or None)
     if request.method == "POST" and form.is_valid():
-        services.request_verification(form.cleaned_data["email"])
-        return render(request, "accounts/verify_sent.html")
+        if services.request_verification(form.cleaned_data["email"]):
+            return render(request, "accounts/verify_sent.html")
+        form.add_error(None, NO_EMAIL)
+        return render(request, "accounts/verify_request.html", {"form": form}, status=503)
     return render(request, "accounts/verify_request.html", {"form": form})
 
 
@@ -122,8 +125,10 @@ def verify_request(request):
 def reset_request(request):
     form = forms.ResetRequestForm(request.POST or None)
     if request.method == "POST" and form.is_valid():
-        services.request_password_reset(form.cleaned_data["email"])
-        return render(request, "accounts/reset_sent.html")
+        if services.request_password_reset(form.cleaned_data["email"]):
+            return render(request, "accounts/reset_sent.html")
+        form.add_error(None, NO_EMAIL)
+        return render(request, "accounts/reset_request.html", {"form": form}, status=503)
     return render(request, "accounts/reset_request.html", {"form": form})
 
 

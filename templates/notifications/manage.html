@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}Announcements{% endblock %}
+{% block content %}
+<div class="page-head"><h1>Announcements</h1><a class="btn btn-primary" href="{% url 'announcement-new' %}">New announcement</a></div>
+{% if page.object_list %}
+<table class="table stack-table">
+  <thead><tr><th scope="col">Title</th><th scope="col">Audience</th><th scope="col">Department</th><th scope="col">Published</th><th scope="col">Status</th></tr></thead>
+  <tbody>{% for item in page %}<tr>
+    <td data-label="Title"><a href="{% url 'announcement-edit' item.pk %}">{{ item.title }}</a></td>
+    <td data-label="Audience">{{ item.get_audience_display }}</td>
+    <td data-label="Department">{{ item.department|default_if_none:"All" }}</td>
+    <td data-label="Published">{{ item.created_at|date:"j M Y" }}</td>
+    <td data-label="Status">{% if item.is_active %}<span class="status status-approved">Visible</span>{% else %}<span class="status">Hidden</span>{% endif %}</td>
+  </tr>{% endfor %}</tbody>
+</table>
+{% include "includes/pager.html" %}
+{% else %}<p class="empty">No announcements yet.</p>{% endif %}
+{% endblock %}

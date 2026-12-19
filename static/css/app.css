@@ -118,3 +118,9 @@ h2 { font-size: 1.25rem; font-weight: 650; }
 .status-assigned, .status-in_progress { color: var(--app-accent); }
 
 @media (min-width: 992px) { .query-layout { grid-template-columns: minmax(0, 1fr) 20rem; } }
+
+.badge-count { margin-left: .35rem; padding: .05rem .45rem; border-radius: 1rem; background: var(--app-accent); color: #fff; font-size: .8rem; font-weight: 600; }
+.notice { display: block; width: 100%; text-align: left; padding: .8rem 1rem; margin-bottom: .5rem; background: var(--app-surface); border: 1px solid var(--app-line); border-radius: .5rem; color: inherit; overflow-wrap: anywhere; }
+.notice:hover { border-color: var(--app-accent); }
+.notice.unread { font-weight: 600; background: #eef5f6; }
+.notice small { display: block; font-weight: 400; color: var(--app-muted); }

@@ -8,6 +8,7 @@ from django.core.exceptions import ValidationError
 from django.core.validators import validate_email
 from django.db import IntegrityError, transaction
 from django.db.models import Q
+from django.urls import reverse
 from django.utils import timezone
 
 from apps.audit.services import record as audit
@@ -16,14 +17,17 @@ from apps.core.exceptions import ConflictError
 from apps.core.permissions import require_admin
 from apps.core.queueing import enqueue
 from apps.institution.services import lock_active_department
+from apps.notifications.services import notify, notify_admins
 
 from . import tasks, throttling
+from .emails import VERIFY_SALT
 from .models import LoginAttempt, RosterEntry, StaffProfile, StudentProfile, User
 
 Status = User.RegistrationStatus
 PROFILE_FIELDS = ("department", "roll_number", "course", "branch", "year", "section", "mobile")
 DUPLICATE = "An account with this email address or roll number already exists."
 MAX_ROSTER_ROWS = 50_000
+NO_EMAIL = "We cannot send emails right now. Try again in a few minutes."
 
 
 class InvalidCredentials(Exception):
@@ -46,22 +50,33 @@ def sign_in(request, email, password):
 
 
 def request_password_reset(email):
-    if throttling.email_allowed(LoginAttempt.Kind.RESET, email):
-        throttling.record(LoginAttempt.Kind.RESET, email)
-        enqueue(tasks.send_password_reset, email)
+    return _request_email(LoginAttempt.Kind.RESET, tasks.send_password_reset, email)
 
 
 def request_verification(email):
-    if throttling.email_allowed(LoginAttempt.Kind.VERIFY, email):
-        throttling.record(LoginAttempt.Kind.VERIFY, email)
-        enqueue(tasks.send_email_verification, email)
+    return _request_email(LoginAttempt.Kind.VERIFY, tasks.send_email_verification, email)
+
+
+def _request_email(kind, task, email):
+    """False only when emails cannot be sent at all, which is the same for every address."""
+    if not throttling.email_allowed(kind, email):
+        return True
+    queued = enqueue(task, email)
+    if queued:
+        throttling.record(kind, email)
+    return queued
+
+
+def _email(user, event, log):
+    """Record an email for someone who cannot read in-app notifications yet."""
+    notify(user, event, log.pk, "", reverse("login"), email=True, in_app=False)
 
 
 def user_for_verification(token):
     """The pending user a link belongs to, or None if it is forged, expired or out of date."""
     try:
         pk, email = signing.loads(
-            token, salt=tasks.VERIFY_SALT, max_age=settings.EMAIL_VERIFICATION_TIMEOUT
+            token, salt=VERIFY_SALT, max_age=settings.EMAIL_VERIFICATION_TIMEOUT
         )
     except signing.BadSignature:
         return None
@@ -84,6 +99,13 @@ def verify_email(user, password):
             user.email_verified_at = timezone.now()
             user.save()
             audit("student.email_verified", user, actor=user)
+            # One per Admin per day, however many students register.
+            notify_admins(
+                "registrations_waiting",
+                timezone.localdate().isoformat(),
+                "New registrations are waiting for review",
+                f"{reverse('students')}?status=pending&verified=yes&ordering=oldest",
+            )
 
 
 def register_student(*, email, password, full_name, **profile):
@@ -104,8 +126,7 @@ def register_student(*, email, password, full_name, **profile):
             if not matches:
                 user = User.objects.create_user(email, password, full_name=full_name)
                 StudentProfile.objects.create(user=user, **profile)
-                audit("student.registered", user)
-                transaction.on_commit(lambda: enqueue(tasks.send_email_verification, email))
+                _email(user, "verify_email", audit("student.registered", user))
                 return user
             user = matches[0]
             replaceable = user.registration_status == Status.REJECTED or (
@@ -121,8 +142,8 @@ def register_student(*, email, password, full_name, **profile):
             user.email_verified_at = None
             user.save()
             user.student_profile.save()
-            audit("student.reregistered", user, changes=changes)
-            transaction.on_commit(lambda: enqueue(tasks.send_email_verification, email))
+            log = audit("student.reregistered", user, changes=changes)
+            _email(user, "verify_email", log)
             return user
     except IntegrityError:
         raise ConflictError(DUPLICATE) from None
@@ -171,8 +192,8 @@ def _decide(actor, user, new_status, reason):
     user.reviewed_by = actor
     user.reviewed_at = timezone.now()
     user.save()
-    audit(f"student.{new_status.value}", user, actor=actor, changes=changes)
-    transaction.on_commit(lambda: enqueue(tasks.send_registration_decision, user.pk))
+    log = audit(f"student.{new_status.value}", user, actor=actor, changes=changes)
+    _email(user, "registration_decision", log)
     return user
 
 
@@ -212,14 +233,14 @@ def update_student(actor, student_id, values):
             user = _locked_student(student_id)
             changes = _apply(user, values)
             if changes:
-                if "email" in changes and user.registration_status != Status.APPROVED:
+                verify_again = "email" in changes and user.registration_status != Status.APPROVED
+                if verify_again:
                     user.email_verified_at = None
-                    transaction.on_commit(
-                        lambda: enqueue(tasks.send_email_verification, user.email)
-                    )
                 user.save()
                 user.student_profile.save()
-                audit("student.updated", user, actor=actor, changes=changes)
+                log = audit("student.updated", user, actor=actor, changes=changes)
+                if verify_again:
+                    _email(user, "verify_email", log)
             return user
     except IntegrityError:
         raise ConflictError(DUPLICATE) from None
@@ -339,8 +360,7 @@ def create_staff(actor, values):
                 reviewed_at=timezone.now(),
             )
             StaffProfile.objects.create(user=user, **profile)
-            audit("staff.created", user, actor=actor)
-            transaction.on_commit(lambda: enqueue(tasks.send_staff_invitation, user.pk))
+            _email(user, "staff_invitation", audit("staff.created", user, actor=actor))
             return user
     except IntegrityError:
         raise ConflictError(STAFF_DUPLICATE) from None

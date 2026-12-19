@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}Announcements{% endblock %}
+{% block content %}
+<div class="medium"><h1>Announcements</h1>
+{% for item in page %}
+<article class="message" id="announcement-{{ item.pk|stringformat:'d' }}"><h2 class="wrap">{{ item.title }}</h2>
+<p class="text-secondary">{{ item.created_at|date:"j M Y" }}{% if item.department %}, {{ item.department }}{% endif %}</p>
+{{ item.body|linebreaks }}</article>
+{% empty %}<p class="empty">There are no announcements for you right now.</p>{% endfor %}
+{% include "includes/pager.html" %}</div>
+{% endblock %}

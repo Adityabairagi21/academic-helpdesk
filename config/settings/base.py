@@ -25,6 +25,7 @@ INSTALLED_APPS = [
     "apps.audit",
     "apps.institution",
     "apps.accounts",
+    "apps.notifications",
     "apps.helpdesk",
 ]
 
@@ -53,6 +54,7 @@ TEMPLATES = [
                 "django.template.context_processors.request",
                 "django.contrib.auth.context_processors.auth",
                 "django.contrib.messages.context_processors.messages",
+                "apps.notifications.context.unread_count",
             ]
         },
     }
@@ -109,6 +111,12 @@ CELERY_BEAT_SCHEDULE = {
     "clear-expired-sessions": {
         "task": "apps.accounts.tasks.clear_expired_sessions",
         "schedule": crontab(hour=3, minute=0),
+    },
+    "sweep-notifications": {
+        "task": "apps.notifications.tasks.sweep",
+        "schedule": 60.0,
+        # Runs missed during an outage are not worth repeating.
+        "options": {"expires": 50},
     },
     "close-expired-queries": {
         "task": "apps.helpdesk.tasks.close_expired_queries",
