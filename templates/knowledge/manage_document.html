@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block title %}{{ document.title }}{% endblock %}
+{% block content %}
+<p><a href="{% url 'manage-documents' %}">Documents</a></p>
+<h1 class="wrap">{{ document.title }}</h1>
+{% if not document.is_active %}<p><span class="status">Hidden from students and staff</span></p>{% endif %}
+{% include "includes/form_errors.html" with form=failed_form %}
+<div class="query-layout">
+<section class="query-main"><h2>Versions</h2>
+{% if working %}<p class="text-secondary">A version is being processed. <a href="{{ request.path }}">Check again</a></p>{% endif %}
+{% for version in versions %}
+<article class="message">
+  <header><strong>Version {{ version.version_no }}</strong> <span class="status{% if version.state == 'Live' %} status-approved{% elif version.status == 'failed' %} status-rejected{% elif version.status == 'needs_review' or version.state == 'Expired' %} status-pending{% endif %}">{{ version.state }}</span></header>
+  <p><a href="{% url 'document-download' document.pk %}?version={{ version.version_no|stringformat:'d' }}">{{ version.original_name }}</a> <small class="text-secondary">{{ version.size|filesizeformat }}{% if version.page_count %}, {{ version.page_count }} page{{ version.page_count|pluralize }}{% endif %}{% if version.chunk_count %}, {{ version.chunk_count }} searchable part{{ version.chunk_count|pluralize }}{% endif %}</small></p>
+  <p>Valid from {{ version.effective_from|date:"j M Y" }}{% if version.effective_to %} until {{ version.effective_to|date:"j M Y" }}{% endif %}. Uploaded by {{ version.uploaded_by.full_name }} on {{ version.created_at|date:"j M Y, g:i a" }}</p>
+  {% if version.job.error %}<p class="{% if version.status == 'failed' %}text-danger{% endif %}">{{ version.job.error }}{% if version.status == 'processing' or version.status == 'queued' %} It will be tried again at {{ version.job.next_at|date:"g:i a" }}.{% endif %}</p>{% endif %}
+  {% for note in version.notes %}<p>{{ note }}</p>{% endfor %}
+  {% if version.warnings %}<div class="warning"><p><strong>{% if version.status == 'needs_review' %}Check this file before it can be used{% else %}Found in this file{% endif %}</strong></p><ul>{% for warning in version.warnings %}<li>{{ warning }}</li>{% endfor %}</ul>{% if version.confirmed_by %}<p>Confirmed by {{ version.confirmed_by.full_name }} on {{ version.confirmed_at|date:"j M Y" }}.</p>{% endif %}</div>{% endif %}
+  <div class="actions">
+  {% if version.status == 'needs_review' %}<form method="post" action="{% url 'document-version-action' document.pk version.version_no 'confirm' %}">{% csrf_token %}<button class="btn btn-primary">It is safe to use</button></form>{% endif %}
+  {% if version.status == 'failed' or version.status == 'removed' %}<form method="post" action="{% url 'document-version-action' document.pk version.version_no 'reprocess' %}">{% csrf_token %}<button class="btn btn-outline-secondary">Process again</button></form>{% endif %}
+  {% if version.status == 'needs_review' or version.status == 'queued' or version.status == 'processing' or version.status == 'indexed' and not version.is_current %}<form method="post" action="{% url 'document-version-action' document.pk version.version_no 'discard' %}">{% csrf_token %}<button class="btn btn-outline-danger">Discard</button></form>{% endif %}
+  </div>
+</article>
+{% endfor %}
+</section>
+<aside class="query-side">
+<details class="action"{% if failed == 'version' %} open{% endif %}><summary>Upload a new version</summary>
+<form method="post" enctype="multipart/form-data" novalidate>{% csrf_token %}<input type="hidden" name="form" value="version">{% for field in forms.version %}{% include "includes/field.html" %}{% endfor %}<button class="btn btn-primary">Upload</button></form></details>
+<details class="action"{% if failed == 'access' %} open{% endif %}><summary>Who can read this</summary>
+<form method="post" novalidate>{% csrf_token %}<input type="hidden" name="form" value="access">{% include "includes/field.html" with field=forms.access.audience %}{% include "includes/checkboxes.html" with field=forms.access.departments %}<button class="btn btn-primary">Save readers</button></form></details>
+<details class="action"{% if failed == 'details' %} open{% endif %}><summary>Title and category</summary>
+<form method="post" novalidate>{% csrf_token %}<input type="hidden" name="form" value="details">{% for field in forms.details %}{% include "includes/field.html" %}{% endfor %}<button class="btn btn-primary">Save details</button></form></details>
+<details class="action"><summary>Hide or remove</summary>
+<form method="post" action="{% url 'document-active' document.pk %}">{% csrf_token %}{% if document.is_active %}<p>Hiding can be undone at any time.</p><input type="hidden" name="active" value="no"><button class="btn btn-outline-secondary">Hide</button>{% else %}<input type="hidden" name="active" value="yes"><button class="btn btn-outline-secondary">Show again</button>{% endif %}</form>
+{% if removable %}<form method="post" action="{% url 'document-remove' document.pk %}">{% csrf_token %}<p>Removing takes every version out of search. Files and history are kept.</p><button class="btn btn-outline-danger">Remove from search</button></form>{% endif %}</details>
+</aside></div>
+{% endblock %}

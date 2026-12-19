@@ -1,0 +1,4 @@
+--extra-index-url https://download.pytorch.org/whl/cpu
+-r documents.in
+torch==2.16.0+cpu
+sentence-transformers

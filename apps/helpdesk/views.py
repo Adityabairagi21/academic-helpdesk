@@ -1,12 +1,12 @@
 from django.contrib import messages
-from django.core.files.storage import default_storage
 from django.core.paginator import Paginator
-from django.http import FileResponse, Http404
+from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
 from apps.core.exceptions import ConflictError, ThrottledError
+from apps.core.files import download
 from apps.core.pages import filter_query
 from apps.core.permissions import role_required
 from apps.notifications.services import mark_read
@@ -168,10 +168,4 @@ def attachment(request, pk):
 
 def attachment_response(user, pk):
     item = get_object_or_404(visible_attachments(user), pk=pk)
-    try:
-        file = default_storage.open(item.storage_key)
-    except FileNotFoundError:
-        raise Http404 from None
-    return FileResponse(
-        file, as_attachment=True, filename=item.original_name, content_type=item.content_type
-    )
+    return download(item)

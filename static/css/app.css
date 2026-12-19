@@ -124,3 +124,10 @@ h2 { font-size: 1.25rem; font-weight: 650; }
 .notice:hover { border-color: var(--app-accent); }
 .notice.unread { font-weight: 600; background: #eef5f6; }
 .notice small { display: block; font-weight: 400; color: var(--app-muted); }
+
+.checks .form-check { display: flex; align-items: center; gap: .6rem; min-height: 2.75rem; margin: 0; padding: 0; }
+.checks .form-check-input { flex: none; margin: 0; float: none; }
+.warning { border-left: 4px solid #8a5300; background: #fff8eb; padding: .75rem 1rem; margin-bottom: 1rem; }
+.warning ul { margin-bottom: 0; padding-left: 1.25rem; }
+.action form + form { border-top: 1px solid var(--app-line); padding-top: 1rem; }
+.checks legend { font-size: 1rem; float: none; }

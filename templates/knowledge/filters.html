@@ -1,0 +1,5 @@
+<form method="get" class="panel">
+  <div class="filters">{% for field in filter_form %}{% include "includes/field.html" %}{% endfor %}</div>
+  <button class="btn btn-primary">Apply filters</button>
+  {% if filtered %}<a class="btn btn-link" href="{{ request.path }}">Clear</a>{% endif %}
+</form>

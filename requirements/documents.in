@@ -1,0 +1,4 @@
+-r base.in
+chromadb-client==1.5.9
+pdfplumber
+python-docx

@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}Documents{% endblock %}
+{% block content %}
+<div class="page-head"><h1>Documents</h1><a class="btn btn-primary" href="{% url 'document-new' %}">Upload document</a></div>
+{% include "knowledge/filters.html" %}
+{% if page.object_list %}
+<table class="table stack-table">
+  <thead><tr><th scope="col">Title</th><th scope="col">Category</th><th scope="col">Owned by</th><th scope="col">Live version</th><th scope="col">Status</th></tr></thead>
+  <tbody>{% for document in page %}<tr>
+    <td data-label="Title"><a href="{% url 'manage-document' document.pk %}">{{ document.title }}</a></td>
+    <td data-label="Category">{{ document.category|default_if_none:"None" }}</td>
+    <td data-label="Owned by">{{ document.department|default_if_none:"None" }}</td>
+    <td data-label="Live version">{{ document.current_version.version_no|default:"None" }}</td>
+    <td data-label="Status">{% if not document.is_active %}<span class="status">Hidden</span>{% elif document.state == "Live" %}<span class="status status-approved">Live</span>{% else %}<span class="status status-pending">{{ document.state }}</span>{% endif %}</td>
+  </tr>{% endfor %}</tbody>
+</table>
+{% include "includes/pager.html" %}
+{% else %}<p class="empty">{% if filtered %}No documents match these filters.{% else %}No documents yet. Upload the first one.{% endif %}</p>{% endif %}
+{% endblock %}

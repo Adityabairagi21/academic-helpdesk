@@ -15,11 +15,12 @@ from apps.accounts.models import StaffProfile, User
 from apps.audit.services import record as audit
 from apps.core.changes import apply_changes
 from apps.core.exceptions import ConflictError, ThrottledError
+from apps.core.files import removed_on_error
 from apps.core.permissions import has_role
 from apps.institution.system_settings import get_settings
 
 from . import notify
-from .attachments import removed_on_error, store_files
+from .attachments import store_files
 from .models import (
     HelpdeskQuery,
     QueryAssignmentHistory,

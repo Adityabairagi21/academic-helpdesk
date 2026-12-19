@@ -54,13 +54,13 @@ Object-level rules from document 4 apply on top of the role.
 | Method | Path | Role | Purpose |
 |---|---|---|---|
 | GET | /documents, /documents/{id} | S T A | Limited by access policy |
-| POST | /documents/search | T A | Retrieval search, no generation; 202 |
+| POST | /documents/search | T A | Retrieval search, no generation; 202. Built in Phase 6 |
 | GET | /documents/{id}/download | S T A | Current version; Admin may pass `version` |
 | POST | /documents | A | Multipart; 202 and job |
 | PATCH | /documents/{id} | A | Metadata, active flag |
 | PUT | /documents/{id}/access-policies | A | Takes effect immediately |
 | GET POST | /documents/{id}/versions | A | POST replaces; old version serves until ready |
-| POST | /documents/{id}/reprocess | A | |
+| POST | /documents/{id}/versions/{no}/confirm, /discard, /reprocess | A | Confirm a file that was held for review; 202 |
 | DELETE | /documents/{id}/index | A | Removes vectors, keeps history |
 | GET | /processing-jobs, /processing-jobs/{id} | A | Stages and errors |
 | POST | /processing-jobs/{id}/confirm | A | Clear a personal-data warning |

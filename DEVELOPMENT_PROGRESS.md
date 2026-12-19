@@ -1,6 +1,6 @@
 # Development progress
 
-**Current state:** Phases 0 to 4 complete locally (2026-12-19). The CI workflow is written but has never run, because there is no remote repository.
+**Current state:** Phases 0 to 5 complete locally (2026-12-19). The CI workflow is written but has never run, because there is no remote repository.
 
 | Area | Status |
 |---|---|
@@ -10,13 +10,16 @@
 | Phase 2 Institution | Complete locally |
 | Phase 3 Helpdesk | Complete locally |
 | Phase 4 Notifications | Complete locally |
-| Phases 5 to 10 | Not started |
+| Phase 5 Knowledge base | Complete locally |
+| Phases 6 to 10 | Not started |
 
 ## Run it
 
 1. Start Docker Desktop.
 2. If `.env` is missing, copy `.env.example` to `.env` and replace each `change-me`.
-3. `docker compose up -d --wait`, then open http://localhost:8080
+3. Once per computer, download the embedding model (2.3 GB):
+   `docker compose run --rm models`
+4. `docker compose up -d --wait`, then open http://localhost:8080
 
 | Task | Command |
 |---|---|
@@ -25,6 +28,7 @@
 | First real admin | `docker compose exec web python manage.py createsuperuser` |
 | Lint | `docker compose run --rm --no-deps web ruff check --no-cache .` |
 | Migration check | `docker compose run --rm web python manage.py makemigrations --check --dry-run` |
+| Recreate all vectors (Chroma lost, or new model) | `docker compose exec documents python manage.py rebuild_index` |
 | Stop, keeping data | `docker compose stop` |
 
 After changing `requirements/*.in`, recompile the `.txt` files with `pip-compile --generate-hashes` inside a Linux container, then rebuild.
@@ -115,6 +119,31 @@ Built: in-app notifications with an unread count, email delivery with retries, a
 
 **Known limits:** if a worker stops between sending an email and recording it, that email can be sent twice. Real SMTP has not been tested, because no account has been supplied.
 
+## Phase 5 results
+
+Built: document upload (PDF, DOCX, TXT), versions with validity dates, readers by role and department, reading and splitting of files, indexing in ChromaDB with bge-m3, and the matching `/api/v1` endpoints.
+
+- 344 tests pass on MySQL 8.4; lint and migration check clean.
+- With the real model: the old version kept serving while the new one was processed, then only the new text was found.
+- The worker was killed while indexing a 27-page file. After the job's lease ended, the next attempt finished it. The lease is 10 minutes; the test ended it by hand.
+- Pages checked for each role at 360, 992 and 1440 px: no overflow, no unexpected console errors.
+
+**How it works**
+
+- `current_version` in MySQL decides what can be used. It moves only after the new vectors are stored and checked.
+- Every read goes through `usable_versions(user)` in `apps/knowledge/selectors.py`: live version, valid today, not hidden, readable by this person. Phase 6 search must use it too.
+- The job row in MySQL is the queue, so a Redis outage only delays processing. A job is tried 5 times, then marked failed.
+- Only the `documents` service loads the model. It used about 2.7 GB of memory.
+
+**Choices made**
+
+- Files that seem to hold personal records (registered roll numbers, marks lists, many emails or mobile numbers, Aadhaar or PAN) wait until an Admin confirms them. This can miss things, so the upload page also says what not to upload.
+- A version with a later start date waits, and the live one serves until then.
+- Limits: 25 MB a file, 1,000 pages, 3,000 searchable parts. Scanned PDFs are refused, not indexed empty.
+- Replaced text stays in MySQL for history but can never be found.
+
+**Known limits:** only made-up handbooks were tested. Real institutional documents are needed to judge reading quality, especially multi-column pages and complex tables. `/documents/search` belongs to Phase 6.
+
 **Technical decisions:** see `docs/01` sections 1.2 and 1.3, and `docs/02`. Docker data is stored in `D:\docker-data`.
 
-**Next step:** Phase 5: document upload, versions, access policies, ingestion, indexing (adds ChromaDB and the embedding model).
+**Next step:** Phase 6: retrieval, reranking, evidence gate and answers (adds Ollama and a reranking model).

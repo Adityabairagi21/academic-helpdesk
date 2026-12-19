@@ -7,7 +7,7 @@ flowchart TB
   U[Upload: type, signature, size, checksum] --> S[Private storage, job queued]
   S --> X[Extract with page numbers, detect headings, clean]
   X --> P{Personal data pattern?}
-  P -->|yes| A[Admin confirms]
+  P -->|yes| A[Held until an Admin confirms]
   P -->|no| K[Section-aware chunks]
   A --> K
   K --> E[Embed]
@@ -21,7 +21,8 @@ flowchart TB
 
 - **Order is the safety property.** New vectors are verified, then `current_version_id` switches in MySQL, then old
   vectors are deleted. If deletion fails, old chunks still cannot be used because step 4 below rejects them.
-- **Idempotent.** Vector ids are deterministic (`version:chunk:model`), so a retry overwrites instead of duplicating.
+- **Idempotent.** Vector ids are deterministic (`version:chunk:model:text hash`), so a retry
+  skips what is already stored and never mistakes changed text for it.
 - **Retries.** Transient faults retry with backoff. Corrupt or password-protected files fail at once with a clear reason.
 - **Scanned PDFs.** Files with almost no extractable text fail with "needs OCR, not supported". They are never indexed empty.
 - **DOCX and TXT** have no reliable page numbers; citations use the section heading. Pages are not invented.
@@ -35,7 +36,7 @@ flowchart TB
 |---|---|---|
 | 1 | Preprocess | Length limit, Unicode normalisation. Requests for personal records (my marks, my attendance, my dues) get a fixed reply pointing to the helpdesk. |
 | 2 | Context | Follow-ups are rewritten into a standalone question. The rewrite is stored and used for search. |
-| 3 | Retrieve | Semantic top 30 (Chroma, filtered by live flag and the user's audience) and keyword top 30 (MySQL FULLTEXT), merged by Reciprocal Rank Fusion. |
+| 3 | Retrieve | Semantic top 30 (Chroma, filtered to the versions this user may read today, taken from MySQL) and keyword top 30 (MySQL FULLTEXT), merged by Reciprocal Rank Fusion. |
 | 4 | **Authorise** | Every candidate is re-read from MySQL: document active, version current and completed, effective today, policy allows this user. Chroma's filter is an optimisation; this is the control. |
 | 5 | Rerank | Cross-Encoder over the top 20, keep up to 5. |
 | 6 | Evidence gate | Best score below a threshold: abstain **without calling the LLM** for an answer. The threshold is calibrated on the evaluation set. |

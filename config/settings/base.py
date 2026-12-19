@@ -1,3 +1,4 @@
+import json
 import os
 from pathlib import Path
 
@@ -27,6 +28,7 @@ INSTALLED_APPS = [
     "apps.accounts",
     "apps.notifications",
     "apps.helpdesk",
+    "apps.knowledge",
 ]
 
 MIDDLEWARE = [
@@ -107,6 +109,7 @@ CELERY_TASK_ACKS_LATE = True
 CELERY_TASK_REJECT_ON_WORKER_LOST = True
 CELERY_WORKER_PREFETCH_MULTIPLIER = 1
 CELERY_TASK_DEFAULT_QUEUE = "notifications"
+CELERY_TASK_ROUTES = {"apps.knowledge.tasks.process_due": {"queue": "documents"}}
 CELERY_BEAT_SCHEDULE = {
     "clear-expired-sessions": {
         "task": "apps.accounts.tasks.clear_expired_sessions",
@@ -118,6 +121,11 @@ CELERY_BEAT_SCHEDULE = {
         # Runs missed during an outage are not worth repeating.
         "options": {"expires": 50},
     },
+    "sweep-documents": {
+        "task": "apps.knowledge.tasks.sweep",
+        "schedule": 60.0,
+        "options": {"expires": 50},
+    },
     "close-expired-queries": {
         "task": "apps.helpdesk.tasks.close_expired_queries",
         "schedule": crontab(minute=15),
@@ -125,6 +133,12 @@ CELERY_BEAT_SCHEDULE = {
 }
 CELERY_BROKER_CONNECTION_RETRY_ON_STARTUP = True
 CELERY_BROKER_TRANSPORT_OPTIONS = {"socket_connect_timeout": 2}
+
+CHROMA_HOST = os.environ.get("CHROMA_HOST", "chroma")
+CHROMA_PORT = 8000
+# Exact model revisions, shared with scripts/download_models.py.
+EMBEDDING_MODEL = json.loads((BASE_DIR / "config/models.json").read_text())["embedding"]
+MODEL_DIR = os.environ.get("MODEL_DIR", "/models")
 
 AUTH_USER_MODEL = "accounts.User"
 AUTHENTICATION_BACKENDS = ["apps.accounts.backends.ApprovedUserBackend"]
@@ -215,4 +229,6 @@ LOGGING = {
         }
     },
     "root": {"handlers": ["console"], "level": "INFO"},
+    # One line per request to Chroma says nothing useful.
+    "loggers": {"httpx": {"level": "WARNING"}},
 }

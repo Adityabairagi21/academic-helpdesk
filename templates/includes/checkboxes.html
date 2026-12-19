@@ -1,0 +1,5 @@
+<fieldset class="field checks"><legend class="form-label">{{ field.label }}</legend>
+  {% for option in field %}<div class="form-check">{{ option.tag }}<label class="form-check-label" for="{{ option.id_for_label }}">{{ option.choice_label }}</label></div>{% endfor %}
+  {% if field.help_text %}<div class="form-text">{{ field.help_text }}</div>{% endif %}
+  {{ field.errors }}
+</fieldset>

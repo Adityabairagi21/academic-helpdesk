@@ -59,6 +59,19 @@ services:
       retries: 10
     restart: unless-stopped
 
+  chroma:
+    image: chromadb/chroma:1.5.9@sha256:1e0b73a187a28757c572acba508c46f48c9e8b0acaf5c20e6d95cdedce1acdf6
+    environment:
+      ANONYMIZED_TELEMETRY: "False"
+    volumes:
+      - chroma:/data
+    healthcheck:
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8000 && printf 'GET /api/v2/heartbeat HTTP/1.0\\r\\n\\r\\n' >&3 && grep -q nanosecond <&3"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+    restart: unless-stopped
+
   migrate:
     <<: *app
     command: python manage.py migrate --noinput
@@ -90,6 +103,51 @@ services:
       start_period: 20s
       retries: 3
 
+  # Run once per computer: docker compose run --rm models
+  models:
+    build:
+      context: .
+      args:
+        REQUIREMENTS: ml
+    image: academic-helpdesk-ml:dev
+    profiles: [setup]
+    user: root
+    command: python scripts/download_models.py config/models.json
+    volumes:
+      - .:/app:ro
+      - models:/models
+
+  # Reads and indexes documents. The only service that loads the embedding model.
+  documents:
+    <<: *app
+    build:
+      context: .
+      args:
+        REQUIREMENTS: ml
+    image: academic-helpdesk-ml:dev
+    command: celery -A config worker --loglevel INFO --concurrency 1 --queues documents
+    environment:
+      <<: *app-env
+      # Model files come from the volume. Nothing is fetched while running.
+      HF_HUB_OFFLINE: "1"
+      TRANSFORMERS_OFFLINE: "1"
+      OMP_NUM_THREADS: "6"
+    volumes:
+      - .:/app
+      - media:/data/media
+      - models:/models:ro
+    mem_limit: 5g
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+      chroma: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD-SHELL", "celery -A config inspect ping -d celery@$$HOSTNAME --timeout 8"]
+      interval: 60s
+      timeout: 20s
+      start_period: 30s
+      retries: 3
+
   beat:
     <<: *app
     command: celery -A config beat --loglevel INFO --schedule /tmp/celerybeat-schedule
@@ -113,3 +171,5 @@ volumes:
   mysql:
   redis:
   media:
+  chroma:
+  models:

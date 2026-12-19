@@ -1,5 +1,6 @@
--r base.in
+-r documents.in
 pytest
 pytest-django
 ruff
 pip-tools
+reportlab

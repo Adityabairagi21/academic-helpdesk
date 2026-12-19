@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}Documents{% endblock %}
+{% block content %}
+<h1>Documents</h1>
+{% include "knowledge/filters.html" %}
+{% if page.object_list %}
+<table class="table stack-table">
+  <thead><tr><th scope="col">Title</th><th scope="col">Category</th><th scope="col">Department</th><th scope="col">Valid from</th><th scope="col">File</th></tr></thead>
+  <tbody>{% for document in page %}<tr>
+    <td data-label="Title">{{ document.title }}</td>
+    <td data-label="Category">{{ document.category|default_if_none:"None" }}</td>
+    <td data-label="Department">{{ document.department|default_if_none:"None" }}</td>
+    <td data-label="Valid from">{{ document.current_version.effective_from|date:"j M Y" }}</td>
+    <td data-label="File"><a href="{% url 'document-download' document.pk %}">Download<span class="visually-hidden"> {{ document.title }}</span></a></td>
+  </tr>{% endfor %}</tbody>
+</table>
+{% include "includes/pager.html" %}
+{% else %}<p class="empty">{% if filtered %}No documents match these filters.{% else %}There are no documents for you yet.{% endif %}</p>{% endif %}
+{% endblock %}

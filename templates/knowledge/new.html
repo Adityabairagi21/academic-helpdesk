@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}Upload document{% endblock %}
+{% block content %}
+<div class="medium"><p><a href="{% url 'manage-documents' %}">Documents</a></p><h1>Upload document</h1>
+<p class="text-secondary">Do not upload marks, attendance, fee dues or other records about individual people.</p>
+{% include "includes/form_errors.html" %}
+<form method="post" enctype="multipart/form-data" novalidate>{% csrf_token %}
+{% for field in form %}{% if field.name == 'departments' %}{% include "includes/checkboxes.html" %}{% else %}{% include "includes/field.html" %}{% endif %}{% endfor %}
+<button class="btn btn-primary">Upload</button></form></div>
+{% endblock %}

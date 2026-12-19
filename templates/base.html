@@ -28,12 +28,14 @@
                     <li><a class="dropdown-item" href="{% url 'departments' %}">Departments</a></li>
                     <li><a class="dropdown-item" href="{% url 'categories' %}">Categories</a></li>
                     <li><a class="dropdown-item" href="{% url 'faqs' %}">FAQs</a></li>
+                    <li><a class="dropdown-item" href="{% url 'manage-documents' %}">Documents</a></li>
                     <li><a class="dropdown-item" href="{% url 'manage-announcements' %}">Announcements</a></li>
                     <li><a class="dropdown-item" href="{% url 'settings' %}">Settings</a></li>
                     <li><a class="dropdown-item" href="{% url 'audit-log' %}">Audit log</a></li>
                   </ul>
                 </li>
               {% endif %}
+              {% if user.role != 'admin' %}<li><a class="nav-link" href="{% url 'documents' %}">Documents</a></li>{% endif %}
               <li><a class="nav-link" href="{% url 'faq-page' %}">FAQs</a></li>
               {% if user.role != 'admin' %}<li><a class="nav-link" href="{% url 'announcements' %}">Announcements</a></li>{% endif %}
               <li><a class="nav-link" href="{% url 'notifications' %}">Notifications{% if unread_notifications %} <span class="badge-count">{% if unread_notifications > 99 %}99+{% else %}{{ unread_notifications }}{% endif %}<span class="visually-hidden"> unread</span></span>{% endif %}</a></li>

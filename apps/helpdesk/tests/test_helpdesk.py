@@ -18,9 +18,9 @@ from apps.accounts import services as accounts
 from apps.audit.models import AuditLog
 from apps.conftest import JSON
 from apps.core.exceptions import ConflictError, ThrottledError
+from apps.core.files import DOCX, clean_name
 from apps.core.models import AppendOnlyError
 from apps.helpdesk import workflow
-from apps.helpdesk.attachments import DOCX, clean_name
 from apps.helpdesk.models import (
     HelpdeskQuery,
     QueryAttachment,
